@@ -1,0 +1,210 @@
+import { events, messages, contacts, type Event, type InsertEvent, type Message, type InsertMessage, type Contact, type InsertContact } from "@shared/schema";
+
+export interface IStorage {
+  // Events
+  getEvent(id: number): Promise<Event | undefined>;
+  getAllEvents(): Promise<Event[]>;
+  createEvent(event: InsertEvent): Promise<Event>;
+  searchEvents(query: string, filters?: {
+    genre?: string;
+    venue?: string;
+    priceMax?: number;
+    date?: string;
+  }): Promise<Event[]>;
+  
+  // Messages
+  getMessage(id: number): Promise<Message | undefined>;
+  getAllMessages(): Promise<Message[]>;
+  createMessage(message: InsertMessage): Promise<Message>;
+  
+  // Contacts
+  getContact(id: number): Promise<Contact | undefined>;
+  createContact(contact: InsertContact): Promise<Contact>;
+  getContactByEmail(email: string): Promise<Contact | undefined>;
+}
+
+export class MemStorage implements IStorage {
+  private events: Map<number, Event>;
+  private messages: Map<number, Message>;
+  private contacts: Map<number, Contact>;
+  private currentEventId: number;
+  private currentMessageId: number;
+  private currentContactId: number;
+
+  constructor() {
+    this.events = new Map();
+    this.messages = new Map();
+    this.contacts = new Map();
+    this.currentEventId = 1;
+    this.currentMessageId = 1;
+    this.currentContactId = 1;
+    
+    // Initialize with sample events
+    this.initializeSampleEvents();
+  }
+
+  private initializeSampleEvents() {
+    const sampleEvents: InsertEvent[] = [
+      {
+        title: "Джазовый вечер с квартетом \"Северная звезда\"",
+        artist: "Квартет \"Северная звезда\"",
+        date: "2025-01-15",
+        time: "19:00",
+        venue: "Большой зал",
+        description: "Вечер джазовых стандартов в исполнении лучших музыкантов города. Программа включает композиции Дюка Эллингтона и Майлза Дэвиса.",
+        priceRange: "от 800 до 2500 руб.",
+        ageRestriction: "12+",
+        genre: "джаз",
+        ticketUrl: "https://philharmonic-khv.ru/tickets/jazz-evening-1",
+        featured: true,
+      },
+      {
+        title: "Блюз и джаз вечер с Анной Морозовой",
+        artist: "Анна Морозова",
+        date: "2025-01-17",
+        time: "20:00",
+        venue: "Камерный зал",
+        description: "Интимная атмосфера камерного зала и проникновенное исполнение блюзовых композиций известной джазовой певицы.",
+        priceRange: "от 1200 до 3000 руб.",
+        ageRestriction: "16+",
+        genre: "джаз",
+        ticketUrl: "https://philharmonic-khv.ru/tickets/blues-evening-1",
+      },
+      {
+        title: "Симфонический концерт \"Времена года\"",
+        artist: "Хабаровский симфонический оркестр",
+        date: "2025-01-20",
+        time: "19:00",
+        venue: "Большой зал",
+        description: "Классическая программа с произведениями Вивальди и Чайковского в исполнении симфонического оркестра.",
+        priceRange: "от 600 до 2000 руб.",
+        ageRestriction: "6+",
+        genre: "классика",
+        ticketUrl: "https://philharmonic-khv.ru/tickets/symphony-seasons",
+      },
+      {
+        title: "Детский музыкальный спектакль \"Золушка\"",
+        artist: "Детский театр музыки",
+        date: "2025-01-22",
+        time: "15:00",
+        venue: "Малый зал",
+        description: "Волшебная история о Золушке в музыкальном исполнении. Интерактивный спектакль для всей семьи.",
+        priceRange: "от 400 до 800 руб.",
+        ageRestriction: "3+",
+        genre: "детские",
+        ticketUrl: "https://philharmonic-khv.ru/tickets/cinderella",
+      },
+      {
+        title: "Фольклорный ансамбль \"Русские традиции\"",
+        artist: "Ансамбль \"Русские традиции\"",
+        date: "2025-01-25",
+        time: "18:30",
+        venue: "Камерный зал",
+        description: "Концерт русской народной музыки с традиционными инструментами и песнями разных регионов России.",
+        priceRange: "от 500 до 1500 руб.",
+        ageRestriction: "0+",
+        genre: "фолк",
+        ticketUrl: "https://philharmonic-khv.ru/tickets/folk-traditions",
+      }
+    ];
+
+    sampleEvents.forEach(event => {
+      this.createEvent(event);
+    });
+  }
+
+  // Events
+  async getEvent(id: number): Promise<Event | undefined> {
+    return this.events.get(id);
+  }
+
+  async getAllEvents(): Promise<Event[]> {
+    return Array.from(this.events.values());
+  }
+
+  async createEvent(insertEvent: InsertEvent): Promise<Event> {
+    const id = this.currentEventId++;
+    const event: Event = { ...insertEvent, id };
+    this.events.set(id, event);
+    return event;
+  }
+
+  async searchEvents(query: string, filters?: {
+    genre?: string;
+    venue?: string;
+    priceMax?: number;
+    date?: string;
+  }): Promise<Event[]> {
+    const allEvents = Array.from(this.events.values());
+    const queryLower = query.toLowerCase();
+    
+    return allEvents.filter(event => {
+      // Text search
+      const matchesQuery = !query || 
+        event.title.toLowerCase().includes(queryLower) ||
+        event.artist.toLowerCase().includes(queryLower) ||
+        event.description.toLowerCase().includes(queryLower) ||
+        event.genre.toLowerCase().includes(queryLower);
+      
+      // Genre filter
+      const matchesGenre = !filters?.genre || 
+        event.genre.toLowerCase().includes(filters.genre.toLowerCase());
+      
+      // Venue filter
+      const matchesVenue = !filters?.venue || 
+        event.venue.toLowerCase().includes(filters.venue.toLowerCase());
+      
+      // Date filter
+      const matchesDate = !filters?.date || event.date === filters.date;
+      
+      // Price filter (basic implementation)
+      const matchesPrice = !filters?.priceMax || true; // Simplified for now
+      
+      return matchesQuery && matchesGenre && matchesVenue && matchesDate && matchesPrice;
+    });
+  }
+
+  // Messages
+  async getMessage(id: number): Promise<Message | undefined> {
+    return this.messages.get(id);
+  }
+
+  async getAllMessages(): Promise<Message[]> {
+    return Array.from(this.messages.values());
+  }
+
+  async createMessage(insertMessage: InsertMessage): Promise<Message> {
+    const id = this.currentMessageId++;
+    const message: Message = { 
+      ...insertMessage, 
+      id, 
+      timestamp: new Date() 
+    };
+    this.messages.set(id, message);
+    return message;
+  }
+
+  // Contacts
+  async getContact(id: number): Promise<Contact | undefined> {
+    return this.contacts.get(id);
+  }
+
+  async createContact(insertContact: InsertContact): Promise<Contact> {
+    const id = this.currentContactId++;
+    const contact: Contact = { 
+      ...insertContact, 
+      id, 
+      createdAt: new Date() 
+    };
+    this.contacts.set(id, contact);
+    return contact;
+  }
+
+  async getContactByEmail(email: string): Promise<Contact | undefined> {
+    return Array.from(this.contacts.values()).find(
+      (contact) => contact.email === email
+    );
+  }
+}
+
+export const storage = new MemStorage();
