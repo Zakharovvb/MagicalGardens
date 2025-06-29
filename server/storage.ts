@@ -1,10 +1,12 @@
 import { events, messages, contacts, type Event, type InsertEvent, type Message, type InsertMessage, type Contact, type InsertContact } from "@shared/schema";
+import { googleSheetsService } from "./google-sheets";
 
 export interface IStorage {
   // Events
   getEvent(id: number): Promise<Event | undefined>;
   getAllEvents(): Promise<Event[]>;
   createEvent(event: InsertEvent): Promise<Event>;
+  refreshEventsFromGoogleSheets(): Promise<void>;
   searchEvents(query: string, filters?: {
     genre?: string;
     venue?: string;
@@ -39,8 +41,19 @@ export class MemStorage implements IStorage {
     this.currentMessageId = 1;
     this.currentContactId = 1;
     
-    // Initialize with sample events
-    this.initializeSampleEvents();
+    // Initialize with Google Sheets data
+    this.initializeEventsFromGoogleSheets();
+  }
+
+  private async initializeEventsFromGoogleSheets() {
+    try {
+      console.log('Initializing events from Google Sheets...');
+      await this.refreshEventsFromGoogleSheets();
+    } catch (error) {
+      console.error('Failed to initialize events from Google Sheets:', error);
+      console.log('Falling back to sample events...');
+      this.initializeSampleEvents();
+    }
   }
 
   private initializeSampleEvents() {
@@ -113,6 +126,30 @@ export class MemStorage implements IStorage {
     });
   }
 
+  async refreshEventsFromGoogleSheets(): Promise<void> {
+    try {
+      console.log('Refreshing events from Google Sheets...');
+      const sheetsEvents = await googleSheetsService.fetchEvents();
+      
+      // Clear existing events
+      this.events.clear();
+      this.currentEventId = 1;
+      
+      // Add events from Google Sheets
+      sheetsEvents.forEach(event => {
+        this.events.set(event.id, event);
+        if (event.id >= this.currentEventId) {
+          this.currentEventId = event.id + 1;
+        }
+      });
+      
+      console.log(`Successfully loaded ${sheetsEvents.length} events from Google Sheets`);
+    } catch (error) {
+      console.error('Error refreshing events from Google Sheets:', error);
+      throw error;
+    }
+  }
+
   // Events
   async getEvent(id: number): Promise<Event | undefined> {
     return this.events.get(id);
@@ -124,7 +161,12 @@ export class MemStorage implements IStorage {
 
   async createEvent(insertEvent: InsertEvent): Promise<Event> {
     const id = this.currentEventId++;
-    const event: Event = { ...insertEvent, id };
+    const event: Event = { 
+      ...insertEvent, 
+      id,
+      imageUrl: insertEvent.imageUrl || null,
+      featured: insertEvent.featured !== undefined ? insertEvent.featured : false
+    };
     this.events.set(id, event);
     return event;
   }
@@ -194,6 +236,8 @@ export class MemStorage implements IStorage {
     const contact: Contact = { 
       ...insertContact, 
       id, 
+      phone: insertContact.phone || null,
+      subscribed: insertContact.subscribed !== undefined ? insertContact.subscribed : true,
       createdAt: new Date() 
     };
     this.contacts.set(id, contact);

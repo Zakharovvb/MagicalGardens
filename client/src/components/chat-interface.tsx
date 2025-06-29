@@ -8,7 +8,8 @@ import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EventCard } from "./event-card";
 import { apiRequest } from "@/lib/queryClient";
-import { Music, Settings, Filter, Send, Phone, Mail, Clock, Users, Calendar, MapPin } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { Music, Settings, Filter, Send, Phone, Mail, Clock, Users, Calendar, MapPin, RefreshCw } from "lucide-react";
 import type { Event, Message } from "@shared/schema";
 
 interface ChatInterfaceProps {
@@ -43,6 +44,7 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -129,6 +131,28 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
     quickSearchMutation.mutate(query);
   };
 
+  const refreshEventsMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/events/refresh", {});
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Успешно!",
+        description: `Данные обновлены. Загружено ${data.count} мероприятий.`,
+      });
+      // Invalidate events cache to trigger refetch
+      queryClient.invalidateQueries({ queryKey: ['/api/events'] });
+    },
+    onError: (error) => {
+      toast({
+        title: "Ошибка",
+        description: "Не удалось обновить данные. Попробуйте позже.",
+        variant: "destructive",
+      });
+    },
+  });
+
   return (
     <div className="flex flex-col h-screen max-w-4xl mx-auto bg-white shadow-lg">
       {/* Header */}
@@ -143,9 +167,21 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
               <p className="text-blue-200 text-sm">В сети</p>
             </div>
           </div>
-          <Button variant="ghost" size="icon" className="text-blue-200 hover:text-white hover:bg-white/20">
-            <Settings className="w-6 h-6" />
-          </Button>
+          <div className="flex space-x-2">
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              className="text-blue-200 hover:text-white hover:bg-white/20"
+              onClick={() => refreshEventsMutation.mutate()}
+              disabled={refreshEventsMutation.isPending}
+              title="Обновить мероприятия из Google Таблиц"
+            >
+              <RefreshCw className={`w-5 h-5 ${refreshEventsMutation.isPending ? 'animate-spin' : ''}`} />
+            </Button>
+            <Button variant="ghost" size="icon" className="text-blue-200 hover:text-white hover:bg-white/20">
+              <Settings className="w-6 h-6" />
+            </Button>
+          </div>
         </div>
       </header>
 

@@ -38,6 +38,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Refresh events from Google Sheets
+  app.post("/api/events/refresh", async (req, res) => {
+    try {
+      await storage.refreshEventsFromGoogleSheets();
+      const events = await storage.getAllEvents();
+      res.json({ 
+        message: "Events successfully refreshed from Google Sheets", 
+        count: events.length 
+      });
+    } catch (error) {
+      console.error('Error refreshing events:', error);
+      res.status(500).json({ error: "Failed to refresh events from Google Sheets" });
+    }
+  });
+
   // Messages API
   app.get("/api/messages", async (req, res) => {
     try {

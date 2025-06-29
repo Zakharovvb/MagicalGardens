@@ -15,7 +15,7 @@ export const events = pgTable("events", {
   genre: text("genre").notNull(),
   ticketUrl: text("ticket_url").notNull(),
   imageUrl: text("image_url"),
-  featured: boolean("featured").default(false),
+  featured: boolean("featured").default(false).notNull(),
 });
 
 export const messages = pgTable("messages", {

@@ -20,9 +20,9 @@ The application follows a modern full-stack architecture with clear separation b
 ### Backend Architecture
 - **Runtime**: Node.js with Express.js server
 - **Language**: TypeScript with ES modules
-- **Database**: PostgreSQL with Drizzle ORM
-- **Database Provider**: Neon Database (@neondatabase/serverless)
-- **Session Management**: PostgreSQL-based sessions (connect-pg-simple)
+- **Data Storage**: In-memory storage with Google Sheets integration
+- **External Data Source**: Google Sheets API for live event data
+- **Session Management**: Express sessions with memory store
 
 ## Key Components
 
@@ -32,14 +32,17 @@ The application follows a modern full-stack architecture with clear separation b
 - **Event Cards**: Rich display of concert information with ticket purchasing
 - **Modal System**: Contact information and newsletter subscription overlays
 
-### Database Schema
-- **Events Table**: Stores concert and performance information
-- **Messages Table**: Chat history and bot responses
-- **Contacts Table**: Newsletter subscribers and contact information
+### Data Sources and Schema
+- **Google Sheets Integration**: Live event data from "Каталог программ на стационаре" spreadsheet
+  - Main sheet: "Актуальный текущий репертуар" with columns for event details
+  - Automatic parsing of Russian date formats and genre classification
+- **In-Memory Storage**: Events, chat messages, and contact information
+- **Refresh Mechanism**: Manual and automatic data synchronization from Google Sheets
 
 ### API Architecture
 - **RESTful Endpoints**: Standard HTTP methods for CRUD operations
 - **Event Search**: POST /api/events/search with query and filter support
+- **Google Sheets Sync**: POST /api/events/refresh for manual data refresh
 - **Contact Management**: Newsletter subscription handling
 - **Message History**: Chat conversation persistence
 
@@ -86,7 +89,12 @@ The application follows a modern full-stack architecture with clear separation b
 
 ```
 Changelog:
-- June 29, 2025. Initial setup
+- June 29, 2025. Initial setup with chat interface and sample events
+- June 29, 2025. Integrated Google Sheets API for live event data from "Каталог программ на стационаре"
+  - Added automatic data parsing for Russian date formats
+  - Implemented genre classification based on event titles and descriptions
+  - Added manual refresh functionality with UI button
+  - Successfully connected to "Актуальный текущий репертуар" sheet (8 events loaded)
 ```
 
 ## User Preferences
