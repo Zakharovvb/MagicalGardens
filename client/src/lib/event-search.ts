@@ -98,7 +98,7 @@ export function generateBotResponse(query: string, results: any[]): string {
   return responseIntros[Math.floor(Math.random() * responseIntros.length)];
 }
 
-function checkForFAQKeywords(query: string): string | null {
+export function checkForFAQKeywords(query: string): string | null {
   const queryLower = query.toLowerCase();
   
   // Билеты и покупка

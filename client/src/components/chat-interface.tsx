@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { EventCard } from "./event-card";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { generateBotResponse, checkForFAQKeywords } from "@/lib/event-search";
 import { Music, Settings, Filter, Send, Phone, Mail, Clock, Users, Calendar, MapPin, RefreshCw } from "lucide-react";
 import type { Event, Message } from "@shared/schema";
 
@@ -56,8 +57,22 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
 
   const chatMutation = useMutation({
     mutationFn: async (userMessage: string) => {
-      const response = await apiRequest("POST", "/api/chat", { message: userMessage });
-      return response.json();
+      // Сначала проверяем FAQ
+      const faqResponse = checkForFAQKeywords(userMessage);
+      if (faqResponse) {
+        return { response: faqResponse, events: [] };
+      }
+      
+      // Если не FAQ, то ищем события
+      const response = await apiRequest("POST", "/api/events/search", { 
+        query: userMessage, 
+        filters: {}
+      });
+      const events = await response.json();
+      
+      // Генерируем ответ с учетом найденных событий
+      const botResponse = generateBotResponse(userMessage, events);
+      return { response: botResponse, events };
     },
     onSuccess: (data) => {
       const botMessage: ChatMessage = {
@@ -73,6 +88,13 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
 
   const quickSearchMutation = useMutation({
     mutationFn: async (query: string) => {
+      // Сначала проверяем FAQ
+      const faqResponse = checkForFAQKeywords(query);
+      if (faqResponse) {
+        return { response: faqResponse, events: [] };
+      }
+      
+      // Если не FAQ, то ищем события
       const response = await apiRequest("POST", "/api/events/search", { 
         query, 
         filters: Object.keys(filters).reduce((acc, key) => {
@@ -82,17 +104,19 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
           return acc;
         }, {} as any)
       });
-      return response.json();
+      const events = await response.json();
+      
+      // Генерируем ответ с учетом найденных событий
+      const botResponse = generateBotResponse(query, events);
+      return { response: botResponse, events };
     },
-    onSuccess: (events) => {
+    onSuccess: (data) => {
       const botMessage: ChatMessage = {
         id: Date.now().toString(),
-        content: events.length > 0 
-          ? `Найдено ${events.length} мероприятий по вашему запросу:`
-          : "По вашему запросу мероприятий не найдено. Попробуйте изменить критерии поиска или подпишитесь на обновления афиши.",
+        content: data.response,
         isBot: true,
         timestamp: new Date(),
-        events,
+        events: data.events || [],
       };
       setChatMessages(prev => [...prev, botMessage]);
     },
