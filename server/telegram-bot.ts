@@ -136,7 +136,7 @@ export class PhilharmonicTelegramBot {
       // Поиск событий
       const events = await storage.searchEvents(userText);
       const botResponse = generateBotResponse(userText, events);
-      
+
       await this.bot.sendMessage(chatId, botResponse);
 
       // Отправка карточек событий
@@ -153,64 +153,6 @@ export class PhilharmonicTelegramBot {
     }
   }
 
-  private async handleBillets(chatId: number) {
-    const message = FAQ_RESPONSES.билеты;
-    await this.bot.sendMessage(chatId, message);
-  }
 
-  private async handleContacts(chatId: number) {
-    const message = FAQ_RESPONSES.контакты;
-    await this.bot.sendMessage(chatId, message);
-  }
-
-  private async handleOperator(chatId: number) {
-    const message = generateContactResponse();
-    await this.bot.sendMessage(chatId, message);
-  }
-
-  private async handleAddress(chatId: number) {
-    const message = FAQ_RESPONSES.адрес;
-    await this.bot.sendMessage(chatId, message);
-  }
-
-  private async handleWorkingHours(chatId: number) {
-    const message = FAQ_RESPONSES.время;
-    await this.bot.sendMessage(chatId, message);
-  }
-
-  private async sendEventCard(chatId: number, event: Event) {
-    const eventText = `🎵 ${event.title}
-${event.artist ? `🎤 ${event.artist}` : ''}
-📅 ${event.date}
-🕐 ${event.time}
-📍 ${event.venue}
-💰 ${event.priceRange}
-${event.ageRestriction ? `👥 ${event.ageRestriction}` : ''}
-
-${event.description}`;
-
-    const options: any = {};
-    
-    if (event.ticketUrl) {
-      options.reply_markup = {
-        inline_keyboard: [[{
-          text: '🎫 Купить билеты',
-          url: event.ticketUrl
-        }]]
-      };
-    }
-
-    await this.bot.sendMessage(chatId, eventText, options);
-  }
-
-  public start() {
-    console.log('Telegram bot started');
-  }
-
-  public stop() {
-    this.bot.stopPolling();
-    console.log('Telegram bot stopped');
-  }
-}
 
 export const telegramBot = new PhilharmonicTelegramBot();
