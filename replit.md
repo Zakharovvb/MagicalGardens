@@ -106,6 +106,12 @@ Changelog:
   - Enhanced chat interface with FAQ integration and improved user experience
   - Fixed event search functionality to work with Google Sheets data
   - Added welcoming message with clear usage instructions
+- June 30, 2025. Implemented Telegram bot integration
+  - Added complete Telegram bot with token: 8018956259:AAHADk091Znmxn48CVQVDg6M-5EodCrxADU
+  - Integrated all existing chat functionality (FAQ, event search, contact info)
+  - Created custom keyboard with quick access buttons
+  - Bot automatically starts with the web application
+  - Full Russian language support with proper event card formatting
 ```
 
 ## User Preferences
