@@ -104,6 +104,8 @@ Changelog:
   - Implemented operator transfer functionality with direct phone numbers
   - Added quick action buttons for instant access to frequent questions
   - Enhanced chat interface with FAQ integration and improved user experience
+  - Fixed event search functionality to work with Google Sheets data
+  - Added welcoming message with clear usage instructions
 ```
 
 ## User Preferences
