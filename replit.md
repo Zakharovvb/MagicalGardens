@@ -27,10 +27,13 @@ The application follows a modern full-stack architecture with clear separation b
 ## Key Components
 
 ### Chat Interface System
-- **Primary Interface**: Conversational AI assistant for event discovery
+- **Primary Interface**: Conversational AI assistant for event discovery and customer support
 - **Event Search**: Natural language processing for event queries with filters
+- **FAQ System**: Automated responses to common questions (tickets, contacts, schedules)
+- **Quick Actions**: Instant access buttons for frequent inquiries
 - **Event Cards**: Rich display of concert information with ticket purchasing
 - **Modal System**: Contact information and newsletter subscription overlays
+- **Operator Transfer**: Direct contact information for complex inquiries
 
 ### Data Sources and Schema
 - **Google Sheets Integration**: Live event data from "Каталог программ на стационаре" spreadsheet
@@ -95,6 +98,12 @@ Changelog:
   - Implemented genre classification based on event titles and descriptions
   - Added manual refresh functionality with UI button
   - Successfully connected to "Актуальный текущий репертуар" sheet (8 events loaded)
+- June 30, 2025. Implemented comprehensive FAQ system and customer support features
+  - Added knowledge base with official contact information from phildv.ru
+  - Created automated responses for common inquiries (tickets, contacts, schedules, addresses)
+  - Implemented operator transfer functionality with direct phone numbers
+  - Added quick action buttons for instant access to frequent questions
+  - Enhanced chat interface with FAQ integration and improved user experience
 ```
 
 ## User Preferences

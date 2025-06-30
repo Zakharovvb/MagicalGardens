@@ -74,33 +74,114 @@ export function parseSearchQuery(query: string): {
 }
 
 export function generateBotResponse(query: string, results: any[]): string {
-  const responses = {
-    noResults: [
-      `Извините, по вашему запросу "${query}" мероприятий не найдено.`,
-      "Возможно, вас заинтересуют наши ближайшие мероприятия или вы можете подписаться на обновления афиши.",
-      "Также вы можете связаться с нашей кассой для получения дополнительной информации."
-    ].join(" "),
-    
-    singleResult: (event: any) => [
-      `Найдено мероприятие: "${event.title}" - ${event.artist}.`,
-      `Дата: ${event.date}, ${event.time} в ${event.venue}.`,
-      `${event.description}`,
-      `Цены: ${event.priceRange}.`,
-      `Возрастное ограничение: ${event.ageRestriction}.`,
-      "Билеты можно приобрести на нашем официальном сайте."
-    ].join(" "),
-    
-    multipleResults: (count: number) => [
-      `Найдено ${count} мероприятий по вашему запросу.`,
-      "Можете уточнить, что вас интересует больше: конкретная дата, исполнитель или ценовая категория?"
-    ].join(" ")
-  };
-
   if (results.length === 0) {
-    return responses.noResults;
-  } else if (results.length === 1) {
-    return responses.singleResult(results[0]);
-  } else {
-    return responses.multipleResults(results.length);
+    // Проверяем FAQ перед выдачей ответа "не найдено"
+    const faqResponse = checkForFAQKeywords(query);
+    if (faqResponse) {
+      return faqResponse;
+    }
+    
+    return `К сожалению, не нашел мероприятий по запросу "${query}". 
+
+Попробуйте:
+• Изменить поисковый запрос
+• Спросить про "контакты", "билеты" или "адрес"
+• Написать "оператор" для связи с консультантом`;
   }
+
+  const responseIntros = [
+    `Нашел ${results.length} интересных мероприятий по вашему запросу:`,
+    `По запросу "${query}" найдено ${results.length} концертов:`,
+    `Вот что удалось найти (${results.length} мероприятий):`,
+  ];
+
+  return responseIntros[Math.floor(Math.random() * responseIntros.length)];
+}
+
+function checkForFAQKeywords(query: string): string | null {
+  const queryLower = query.toLowerCase();
+  
+  // Билеты и покупка
+  if (queryLower.includes("билет") || queryLower.includes("купить") || queryLower.includes("цена") || queryLower.includes("стоимость")) {
+    return `🎫 **Покупка билетов:**
+
+**Касса филармонии:**
+• Адрес: ул. Шевченко, 7
+• Время: ежедневно с 11:00 до 19:00
+• Телефон: +7 (4212) 31-63-68
+
+**Дополнительные точки продаж:**
+• ТЦ "НК-СИТИ" (ул. Карла Маркса, 76)
+• Кинотеатр "Совкино" (ул. Муравьёва-Амурского, 34)
+• ТЦ "Горизонт" (ул. Большая, 88)
+
+**Онлайн:** На официальном сайте phildv.ru`;
+  }
+  
+  // Адрес и местоположение
+  if (queryLower.includes("адрес") || queryLower.includes("где находится") || queryLower.includes("как добраться")) {
+    return `📍 **Адреса филармонии:**
+
+**Концертные залы:**
+• ул. Шевченко, 7 (центр города)
+• Большой зал - 462 места
+• Малый зал - камерные концерты
+
+**Администрация:**
+• ул. Муравьёва-Амурского, 8 (2-й этаж)`;
+  }
+  
+  // Контакты
+  if (queryLower.includes("контакт") || queryLower.includes("телефон") || queryLower.includes("связь")) {
+    return `📞 **Контакты:**
+
+**Касса:** +7 (4212) 31-63-68
+**Администрация зала:** +7 (4212) 32-59-19
+**Отдел продаж:** +7 (4212) 32-89-51
+**Приемная:** +7 (4212) 32-93-11
+
+**Email:** habfil@mail.ru
+**Сайт:** phildv.ru
+
+Хотите связаться с оператором? Скажите "оператор"`;
+  }
+  
+  // Время работы
+  if (queryLower.includes("время") || queryLower.includes("режим работы") || queryLower.includes("когда работает")) {
+    return `🕐 **Режим работы:**
+
+**Касса концертного зала:**
+• Ежедневно с 11:00 до 19:00
+• Адрес: ул. Шевченко, 7
+• Телефон: +7 (4212) 31-63-68
+
+**Концерты:** Обычно начинаются в 17:00 или 18:30`;
+  }
+  
+  // Оператор
+  if (queryLower.includes("оператор") || queryLower.includes("живой человек") || queryLower.includes("справка")) {
+    return `👨‍💼 **Связь с оператором:**
+
+**Приемная:** +7 (4212) 32-93-11
+**Касса:** +7 (4212) 31-63-68 (11:00-19:00)
+**Email:** habfil@mail.ru
+
+Или посетите кассу по адресу ул. Шевченко, 7`;
+  }
+  
+  // О филармонии
+  if (queryLower.includes("филармония") || queryLower.includes("о вас") || queryLower.includes("коллектив") || queryLower.includes("оркестр")) {
+    return `🎼 **О Хабаровской краевой филармонии:**
+
+**Творческие коллективы:**
+• Дальневосточный академический симфонический оркестр "ДВАСО"
+• Оркестр русских народных инструментов "Русский оркестр"
+• Ансамбль камерной музыки "Глория"
+• Государственный концертный ансамбль "Дальний Восток"
+
+**Залы:** Большой зал (462 места), Малый зал
+**Сайт:** phildv.ru`;
+  }
+  
+  return null;
 }

@@ -269,6 +269,52 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
         </div>
       )}
 
+      {/* Quick FAQ Buttons */}
+      <div className="border-t border-gray-200 p-3 bg-gray-50">
+        <div className="flex flex-wrap gap-2 justify-center">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleQuickSearch("билеты")}
+            className="text-xs px-2 py-1"
+          >
+            🎫 Билеты
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleQuickSearch("контакты")}
+            className="text-xs px-2 py-1"
+          >
+            📞 Контакты
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleQuickSearch("адрес")}
+            className="text-xs px-2 py-1"
+          >
+            📍 Адрес
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleQuickSearch("режим работы")}
+            className="text-xs px-2 py-1"
+          >
+            🕐 Время работы
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleQuickSearch("оператор")}
+            className="text-xs px-2 py-1"
+          >
+            👨‍💼 Оператор
+          </Button>
+        </div>
+      </div>
+
       {/* Chat Input */}
       <div className="border-t border-gray-200 p-4 bg-white">
         <div className="flex items-center space-x-3">
@@ -286,7 +332,7 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder="Введите ваш запрос (например: джаз на выходные, билеты до 1500 руб)..."
+              placeholder="Введите ваш запрос (например: рок, дискотека 90-х, билеты)..."
               className="rounded-full"
               disabled={chatMutation.isPending}
             />
@@ -312,30 +358,44 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
               <Button 
                 variant="ghost" 
                 className="w-full justify-start text-sm h-auto p-2"
-                onClick={() => handleQuickSearch("мероприятия на выходные")}
+                onClick={() => handleQuickSearch("рок")}
               >
-                🎵 Мероприятия на выходные
+                🎸 Рок концерты
               </Button>
               <Button 
                 variant="ghost" 
                 className="w-full justify-start text-sm h-auto p-2"
-                onClick={() => handleQuickSearch("семейные мероприятия")}
+                onClick={() => handleQuickSearch("дискотека 90-х")}
               >
-                👨‍👩‍👧‍👦 Семейные мероприятия
+                💿 Дискотека 90-х
               </Button>
               <Button 
                 variant="ghost" 
                 className="w-full justify-start text-sm h-auto p-2"
-                onClick={() => handleQuickSearch("билеты до 1000")}
+                onClick={() => handleQuickSearch("билеты")}
               >
-                💰 Билеты до 1000 руб
+                🎫 Как купить билеты
               </Button>
               <Button 
                 variant="ghost" 
                 className="w-full justify-start text-sm h-auto p-2"
-                onClick={onShowContact}
+                onClick={() => handleQuickSearch("контакты")}
               >
-                📞 Связаться с кассой
+                📞 Контакты и адреса
+              </Button>
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start text-sm h-auto p-2"
+                onClick={() => handleQuickSearch("оператор")}
+              >
+                👨‍💼 Связь с оператором
+              </Button>
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start text-sm h-auto p-2"
+                onClick={() => handleQuickSearch("режим работы")}
+              >
+                🕐 Время работы
               </Button>
             </div>
           </CardContent>
