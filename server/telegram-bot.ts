@@ -48,13 +48,32 @@ export class PhilharmonicTelegramBot {
   private bot: TelegramBot;
 
   constructor() {
-    this.bot = new TelegramBot(TELEGRAM_TOKEN, { polling: true });
+    this.bot = new TelegramBot(TELEGRAM_TOKEN, { 
+      polling: {
+        interval: 300,
+        autoStart: true,
+        params: {
+          timeout: 10
+        }
+      }
+    });
     this.setupHandlers();
+    console.log('Telegram bot initialized with token:', TELEGRAM_TOKEN ? 'Token present' : 'No token');
   }
 
   private setupHandlers() {
+    // Добавляем обработчики событий для диагностики
+    this.bot.on('polling_error', (error) => {
+      console.error('Telegram polling error:', error);
+    });
+
+    this.bot.on('error', (error) => {
+      console.error('Telegram bot error:', error);
+    });
+
     // Обработка команды /start
     this.bot.onText(/\/start/, (msg) => {
+      console.log('Received /start command from user:', msg.from?.username || msg.from?.id);
       const chatId = msg.chat.id;
       const welcomeMessage = `Добро пожаловать в Хабаровскую краевую филармонию! 🎼
 
@@ -83,6 +102,7 @@ export class PhilharmonicTelegramBot {
 
     // Обработка всех текстовых сообщений
     this.bot.on('message', async (msg) => {
+      console.log('Received message:', msg.text, 'from user:', msg.from?.username || msg.from?.id);
       if (msg.text && !msg.text.startsWith('/')) {
         await this.handleTextMessage(msg);
       }
