@@ -57,7 +57,9 @@ app.use((req, res, next) => {
     serveStatic(app);
   }
 
-  // Telegram bot is automatically started in constructor
+  // Initialize Telegram bot
+  console.log('Starting Telegram bot initialization...');
+  console.log('Bot instance created:', telegramBot ? 'Yes' : 'No');
 
   // ALWAYS serve the app on port 5000
   // this serves both the API and the client.

@@ -46,27 +46,54 @@ const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 
 export class PhilharmonicTelegramBot {
   private bot: TelegramBot;
+  private isPolling = false;
 
   constructor() {
+    console.log('Initializing Telegram bot...');
     this.bot = new TelegramBot(TELEGRAM_TOKEN, { 
-      polling: {
-        interval: 300,
-        autoStart: true,
-        params: {
-          timeout: 10
-        }
-      }
+      polling: true
     });
-    this.setupHandlers();
-    console.log('Telegram bot initialized with token:', TELEGRAM_TOKEN ? 'Token present' : 'No token');
-  }
-
-  private setupHandlers() {
-    // Добавляем обработчики событий для диагностики
+    
+    // Добавляем обработчик для успешного запуска polling
     this.bot.on('polling_error', (error) => {
       console.error('Telegram polling error:', error);
     });
 
+    this.setupHandlers();
+    this.startBot();
+    console.log('Telegram bot initialized with token:', TELEGRAM_TOKEN ? 'Token present' : 'No token');
+  }
+
+  private async startBot() {
+    if (this.isPolling) {
+      return;
+    }
+
+    try {
+      await this.bot.startPolling();
+      this.isPolling = true;
+      console.log('Telegram bot polling started successfully');
+    } catch (error) {
+      console.error('Failed to start polling:', error);
+    }
+  }
+
+  public async stopBot() {
+    if (!this.isPolling) {
+      return;
+    }
+
+    try {
+      await this.bot.stopPolling();
+      this.isPolling = false;
+      console.log('Telegram bot polling stopped');
+    } catch (error) {
+      console.error('Error stopping bot:', error);
+    }
+  }
+
+  private setupHandlers() {
+    // Добавляем обработчики событий для диагностики
     this.bot.on('error', (error) => {
       console.error('Telegram bot error:', error);
     });
@@ -97,7 +124,11 @@ export class PhilharmonicTelegramBot {
         }
       };
 
-      this.bot.sendMessage(chatId, welcomeMessage, options);
+      this.bot.sendMessage(chatId, welcomeMessage, options).then(() => {
+        console.log('Welcome message sent successfully to', chatId);
+      }).catch((error) => {
+        console.error('Failed to send welcome message:', error);
+      });
     });
 
     // Обработка всех текстовых сообщений
