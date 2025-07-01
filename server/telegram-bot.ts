@@ -42,7 +42,7 @@ function generateBotResponse(query: string, results: Event[]): string {
   return `Найдено ${count} ${eventWord} по запросу "${query}":`;
 }
 
-const TELEGRAM_TOKEN = '8018956259:AAHADk091Znmxn48CVQVDg6M-5EodCrxADU';
+const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 
 export class PhilharmonicTelegramBot {
   private bot: TelegramBot;
@@ -69,9 +69,9 @@ export class PhilharmonicTelegramBot {
       const options = {
         reply_markup: {
           keyboard: [
-            ['🎫 Билеты', '📞 Контакты'],
-            ['🎵 Найти концерты', '👤 Оператор'],
-            ['📍 Адрес', '🕐 Время работы']
+            [{ text: '🎫 Билеты' }, { text: '📞 Контакты' }],
+            [{ text: '🎵 Найти концерты' }, { text: '👤 Оператор' }],
+            [{ text: '📍 Адрес' }, { text: '🕐 Время работы' }]
           ],
           resize_keyboard: true,
           one_time_keyboard: false

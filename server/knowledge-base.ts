@@ -84,9 +84,7 @@ export const TICKET_SALES_POINTS = [
 
 export const FAQ_RESPONSES = {
   // Билеты и цены
-  "билеты": {
-    keywords: ["билет", "билеты", "купить", "цена", "стоимость", "заказать"],
-    response: `🎫 **Покупка билетов:**
+  "билеты": `🎫 **Покупка билетов:**
 
 **Касса филармонии:**
 • Адрес: ул. Шевченко, 7
@@ -100,13 +98,10 @@ export const FAQ_RESPONSES = {
 
 **Онлайн:** На официальном сайте phildv.ru
 
-**Способы оплаты:** Наличные, банковские карты`
-  },
+**Способы оплаты:** Наличные, банковские карты`,
 
   // Адрес и проезд
-  "адрес": {
-    keywords: ["адрес", "где находится", "как добраться", "проезд", "местоположение"],
-    response: `📍 **Адреса филармонии:**
+  "адрес": `📍 **Адреса филармонии:**
 
 **Концертные залы:**
 • ул. Шевченко, 7 (центр города)
@@ -116,13 +111,10 @@ export const FAQ_RESPONSES = {
 **Администрация:**
 • ул. Муравьёва-Амурского, 8 (2-й этаж)
 
-**Как добраться:** Центр Хабаровска, удобно на общественном транспорте`
-  },
+**Как добраться:** Центр Хабаровска, удобно на общественном транспорте`,
 
   // Контакты
-  "контакты": {
-    keywords: ["контакт", "телефон", "связь", "номер", "звонить"],
-    response: `📞 **Контакты:**
+  "контакты": `📞 **Контакты:**
 
 **Касса:** +7 (4212) 31-63-68
 **Администрация зала:** +7 (4212) 32-59-19
@@ -132,13 +124,10 @@ export const FAQ_RESPONSES = {
 **Email:** habfil@mail.ru
 **Сайт:** phildv.ru
 
-Хотите связаться с оператором? Скажите "оператор" или "справка"`
-  },
+Хотите связаться с оператором? Скажите "оператор" или "справка"`,
 
   // Режим работы
-  "время": {
-    keywords: ["время", "режим работы", "часы", "когда работает", "открыто"],
-    response: `🕐 **Режим работы:**
+  "время": `🕐 **Режим работы:**
 
 **Касса концертного зала:**
 • Ежедневно с 11:00 до 19:00
@@ -147,13 +136,10 @@ export const FAQ_RESPONSES = {
 
 **Концерты:** Обычно начинаются в 17:00 или 18:30
 
-Актуальное расписание концертов смотрите на сайте или спросите у меня!`
-  },
+Актуальное расписание концертов смотрите на сайте или спросите у меня!`,
 
   // О филармонии
-  "филармония": {
-    keywords: ["о филармонии", "история", "коллективы", "оркестр", "артисты"],
-    response: `🎼 **О Хабаровской краевой филармонии:**
+  "филармония": `🎼 **О Хабаровской краевой филармонии:**
 
 **Творческие коллективы:**
 • Дальневосточный академический симфонический оркестр "ДВАСО"
@@ -162,8 +148,7 @@ export const FAQ_RESPONSES = {
 • Государственный концертный ансамбль "Дальний Восток"
 
 **Залы:** Большой зал (462 места), Малый зал
-**Сайт:** phildv.ru`
-  },
+**Сайт:** phildv.ru`,
 
   // Оператор/справка
   "оператор": {
@@ -186,15 +171,29 @@ export const FAQ_RESPONSES = {
 export function findBestResponse(query: string): string | null {
   const queryLower = query.toLowerCase();
   
-  // Проверяем каждую категорию FAQ
-  for (const [category, data] of Object.entries(FAQ_RESPONSES)) {
-    const hasKeyword = data.keywords.some(keyword => 
-      queryLower.includes(keyword.toLowerCase())
-    );
-    
-    if (hasKeyword) {
-      return data.response;
-    }
+  // Проверяем билеты
+  if (queryLower.includes('билет') || queryLower.includes('купить') || queryLower.includes('цена')) {
+    return FAQ_RESPONSES.билеты;
+  }
+  
+  // Проверяем адрес
+  if (queryLower.includes('адрес') || queryLower.includes('где находится') || queryLower.includes('проезд')) {
+    return FAQ_RESPONSES.адрес;
+  }
+  
+  // Проверяем контакты
+  if (queryLower.includes('контакт') || queryLower.includes('телефон') || queryLower.includes('связь')) {
+    return FAQ_RESPONSES.контакты;
+  }
+  
+  // Проверяем время работы
+  if (queryLower.includes('время') || queryLower.includes('режим') || queryLower.includes('часы')) {
+    return FAQ_RESPONSES.время;
+  }
+  
+  // Проверяем о филармонии
+  if (queryLower.includes('филармон') || queryLower.includes('оркестр') || queryLower.includes('история')) {
+    return FAQ_RESPONSES.филармония;
   }
   
   return null;
@@ -214,12 +213,20 @@ export function needsOperatorHelp(query: string): boolean {
 // Функция генерации ответа с контактами
 export function generateContactResponse(department?: string): string {
   if (department === "касса") {
-    return FAQ_RESPONSES["билеты"].response;
+    return FAQ_RESPONSES["билеты"];
   }
   
   if (department === "справка" || department === "оператор") {
-    return FAQ_RESPONSES["оператор"].response;
+    return `👤 **Связь с оператором:**
+
+**Касса:** +7 (4212) 31-63-68 (11:00-19:00)
+**Приемная:** +7 (4212) 32-93-11
+**Email:** habfil@mail.ru
+
+Или посетите кассу по адресу ул. Шевченко, 7
+
+Я могу помочь найти концерты, узнать цены и получить основную информацию!`;
   }
   
-  return FAQ_RESPONSES["контакты"].response;
+  return FAQ_RESPONSES["контакты"];
 }
