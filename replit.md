@@ -107,11 +107,17 @@ Changelog:
   - Fixed event search functionality to work with Google Sheets data
   - Added welcoming message with clear usage instructions
 - June 30, 2025. Implemented Telegram bot integration
-  - Added complete Telegram bot with token: 8018956259:AAHADk091Znmxn48CVQVDg6M-5EodCrxADU
+  - Added complete Telegram bot with user's custom token for @Zakh_007bot
   - Integrated all existing chat functionality (FAQ, event search, contact info)
   - Created custom keyboard with quick access buttons
   - Bot automatically starts with the web application
   - Full Russian language support with proper event card formatting
+- July 01, 2025. Fixed Telegram bot deployment and connectivity issues
+  - Resolved syntax errors in telegram-bot.ts (missing methods and class closing)
+  - Fixed polling conflicts by implementing proper bot lifecycle management
+  - Added comprehensive error handling and logging for debugging
+  - Successfully connected bot to @Zakh_007bot with user's token
+  - Bot now receives and responds to messages correctly
 ```
 
 ## User Preferences
