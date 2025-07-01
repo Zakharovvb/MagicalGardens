@@ -153,6 +153,40 @@ export class PhilharmonicTelegramBot {
     }
   }
 
+  private async handleBillets(chatId: number) {
+    await this.bot.sendMessage(chatId, FAQ_RESPONSES.билеты);
+  }
 
+  private async handleContacts(chatId: number) {
+    await this.bot.sendMessage(chatId, FAQ_RESPONSES.контакты);
+  }
+
+  private async handleOperator(chatId: number) {
+    await this.bot.sendMessage(chatId, generateContactResponse());
+  }
+
+  private async handleAddress(chatId: number) {
+    await this.bot.sendMessage(chatId, FAQ_RESPONSES.адрес);
+  }
+
+  private async handleWorkingHours(chatId: number) {
+    await this.bot.sendMessage(chatId, FAQ_RESPONSES.время);
+  }
+
+  private async sendEventCard(chatId: number, event: Event) {
+    const eventCard = `🎵 ${event.title}
+${event.artist ? `👤 ${event.artist}` : ''}
+📅 ${event.date} в ${event.time}
+📍 ${event.venue}
+💰 ${event.priceRange}
+${event.ageRestriction ? `🔞 ${event.ageRestriction}` : ''}
+
+${event.description}
+
+${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞 Билеты по телефону: +7 (4212) 32-29-81'}`;
+
+    await this.bot.sendMessage(chatId, eventCard);
+  }
+}
 
 export const telegramBot = new PhilharmonicTelegramBot();
