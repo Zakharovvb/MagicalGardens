@@ -164,6 +164,13 @@ Changelog:
   - Provides easy way to reset conversation state and start over
   - Updated keyboard layout to include restart option alongside address button
   - Users can now easily return to initial state without typing /start command
+- July 02, 2025. Implemented intelligent synonym expansion for search queries
+  - Added comprehensive synonym mapping for orchestra names and musical terms
+  - "ОРНИ" now expands to "русский оркестр народных инструментов"
+  - "ДВАСО" expands to "дальневосточный академический симфонический оркестр"
+  - Added genre synonyms (рок, джаз, классика) and general music terms
+  - Enhanced search accuracy by matching common abbreviations and colloquialisms
+  - System logs synonym applications for debugging and optimization
 ```
 
 ## User Preferences

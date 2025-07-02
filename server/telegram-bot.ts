@@ -481,7 +481,11 @@ export class PhilharmonicTelegramBot {
       // Интеллектуальный поиск событий с парсингом запроса
       console.log('Starting smart query parsing for:', userText);
       try {
-        const parsedQuery = parseSmartQuery(userText);
+        // Расширяем запрос синонимами
+        const expandedQuery = this.expandQueryWithSynonyms(userText);
+        console.log('Original query:', userText, '-> Expanded query:', expandedQuery);
+        
+        const parsedQuery = parseSmartQuery(expandedQuery);
         console.log('Parsed query result:', JSON.stringify(parsedQuery, null, 2));
         
         console.log('Searching events with keywords:', parsedQuery.keywords.join(' '), 'and filters:', parsedQuery.filters);
@@ -796,6 +800,50 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
 
     await this.bot.sendMessage(chatId, welcomeMessage, options);
     console.log('Dialog restarted successfully for user:', chatId);
+  }
+
+  private expandQueryWithSynonyms(query: string): string {
+    const synonyms = {
+      // Оркестры и коллективы
+      'орни': 'русский оркестр народных инструментов',
+      'русский оркестр': 'оркестр русских народных инструментов',
+      'оркестр русских народных инструментов': 'русский оркестр народных инструментов',
+      'двасо': 'дальневосточный академический симфонический оркестр',
+      'хоровая капелла': 'краевая филармоническая хоровая капелла',
+      'капелла': 'хоровая капелла',
+      'симфонический': 'дальневосточный академический симфонический',
+      
+      // Жанры и стили
+      'рок': 'рок-музыка rock',
+      'джаз': 'джаз jazz',
+      'классика': 'классическая музыка',
+      'народная': 'народная музыка фольклор',
+      'поп': 'популярная музыка',
+      'танцевальная': 'танцевальная музыка дискотека',
+      'дискотека': 'танцевальная дискотека',
+      
+      // Возрастные категории
+      'детский': 'для детей детские',
+      'семейный': 'для всей семьи семейный',
+      'взрослый': 'для взрослых',
+      
+      // Общие термины
+      'концерт': 'концерт мероприятие',
+      'шоу': 'концерт шоу представление',
+      'представление': 'концерт представление шоу'
+    };
+
+    let expandedQuery = query.toLowerCase();
+    
+    // Применяем синонимы
+    for (const [key, value] of Object.entries(synonyms)) {
+      if (expandedQuery.includes(key)) {
+        expandedQuery = expandedQuery.replace(new RegExp(key, 'gi'), value);
+        console.log(`Synonym applied: "${key}" -> "${value}"`);
+      }
+    }
+    
+    return expandedQuery;
   }
 }
 
