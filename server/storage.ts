@@ -209,25 +209,41 @@ export class MemStorage implements IStorage {
           return false;
         }
         
+        // Функция для парсинга русских дат вида "2 июля 2025" или "03 июля 2025"
+        const parseRussianDate = (dateStr: string): string | null => {
+          const months: { [key: string]: string } = {
+            'января': '01', 'февраля': '02', 'марта': '03', 'апреля': '04',
+            'мая': '05', 'июня': '06', 'июля': '07', 'августа': '08',
+            'сентября': '09', 'октября': '10', 'ноября': '11', 'декабря': '12'
+          };
+          
+          const parts = dateStr.toLowerCase().trim().split(' ');
+          if (parts.length >= 2) {
+            const day = parts[0].replace(/\D/g, ''); // Убираем все нецифровые символы
+            const month = months[parts[1]];
+            if (day && month) {
+              return `${day.padStart(2, '0')}.${month}`;
+            }
+          }
+          return null;
+        };
+        
+        const eventDateFormatted = parseRussianDate(event.date);
+        console.log(`Event "${event.title}": original date="${event.date}", formatted="${eventDateFormatted}", looking for="${filters.date}"`);
+        
+        if (!eventDateFormatted) {
+          return false;
+        }
+        
         if (filters.date.includes('|')) {
           const dates = filters.date.split('|');
-          return dates.some(date => {
-            // Format event date (YYYY-MM-DD) to DD.MM for comparison
-            const eventDate = event.date.split('-');
-            if (eventDate.length < 3 || !eventDate[1] || !eventDate[2]) {
-              return false;
-            }
-            const formattedEventDate = `${eventDate[2].padStart(2, '0')}.${eventDate[1].padStart(2, '0')}`;
-            return formattedEventDate === date;
-          });
+          const match = dates.some(date => eventDateFormatted === date);
+          console.log(`Multiple date check: ${eventDateFormatted} in [${dates.join(', ')}] = ${match}`);
+          return match;
         } else {
-          // Single date comparison
-          const eventDate = event.date.split('-');
-          if (eventDate.length < 3 || !eventDate[1] || !eventDate[2]) {
-            return false;
-          }
-          const formattedEventDate = `${eventDate[2].padStart(2, '0')}.${eventDate[1].padStart(2, '0')}`;
-          return formattedEventDate === filters.date;
+          const match = eventDateFormatted === filters.date;
+          console.log(`Single date check: ${eventDateFormatted} === ${filters.date} = ${match}`);
+          return match;
         }
       })();
       
