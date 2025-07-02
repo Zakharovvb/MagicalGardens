@@ -328,6 +328,30 @@ export class PhilharmonicTelegramBot {
       });
     });
 
+    // Обработка callback кнопок
+    this.bot.on('callback_query', async (callbackQuery) => {
+      const msg = callbackQuery.message;
+      const data = callbackQuery.data;
+      
+      if (!msg || !data) return;
+      
+      const chatId = msg.chat.id;
+      
+      if (data.startsWith('details_')) {
+        const eventId = parseInt(data.replace('details_', ''));
+        const event = await storage.getEvent(eventId);
+        
+        if (event) {
+          await this.sendDetailedEventCard(chatId, event);
+        } else {
+          await this.bot.sendMessage(chatId, 'Событие не найдено');
+        }
+        
+        // Подтверждение обработки callback
+        await this.bot.answerCallbackQuery(callbackQuery.id);
+      }
+    });
+
     // Обработка всех текстовых сообщений
     this.bot.on('message', async (msg) => {
       console.log('Received message:', msg.text, 'from user:', msg.from?.username || msg.from?.id);
@@ -441,18 +465,40 @@ export class PhilharmonicTelegramBot {
   }
 
   private async sendEventCard(chatId: number, event: Event) {
-    const eventCard = `🎵 ${event.title}
+    const shortEventCard = `🎵 ${event.title}
 ${event.artist ? `👤 ${event.artist}` : ''}
 📅 ${event.date} в ${event.time}
 📍 ${event.venue}
 💰 ${event.priceRange}
 ${event.ageRestriction ? `🔞 ${event.ageRestriction}` : ''}
 
+${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞 Билеты по телефону: +7 (4212) 32-29-81'}`;
+
+    const keyboard = {
+      inline_keyboard: [[
+        { text: '📖 Подробнее', callback_data: `details_${event.id}` }
+      ]]
+    };
+
+    await this.bot.sendMessage(chatId, shortEventCard, {
+      reply_markup: keyboard
+    });
+  }
+
+  private async sendDetailedEventCard(chatId: number, event: Event) {
+    const detailedEventCard = `🎵 ${event.title}
+${event.artist ? `👤 ${event.artist}` : ''}
+📅 ${event.date} в ${event.time}
+📍 ${event.venue}
+💰 ${event.priceRange}
+${event.ageRestriction ? `🔞 ${event.ageRestriction}` : ''}
+
+📋 Описание:
 ${event.description}
 
 ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞 Билеты по телефону: +7 (4212) 32-29-81'}`;
 
-    await this.bot.sendMessage(chatId, eventCard);
+    await this.bot.sendMessage(chatId, detailedEventCard);
   }
 }
 
