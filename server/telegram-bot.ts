@@ -422,6 +422,7 @@ export class PhilharmonicTelegramBot {
       // Проверка на вежливые фразы (приветствия, благодарности, прощания)
       const politeResponse = findBestResponse(userText);
       if (politeResponse) {
+        console.log(`[DEBUG] Polite response triggered for: "${userText}"`);
         await this.bot.sendMessage(chatId, politeResponse);
         return;
       }
@@ -429,6 +430,7 @@ export class PhilharmonicTelegramBot {
       // Проверка FAQ
       const faqResponse = checkForFAQKeywords(userText);
       if (faqResponse) {
+        console.log(`[DEBUG] FAQ response triggered for: "${userText}"`);
         await this.bot.sendMessage(chatId, faqResponse);
         return;
       }
@@ -827,6 +829,8 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
       'фольклор': 'русский оркестр',
       'народные инструменты': 'русский оркестр',
       'оркестр народных инструментов': 'русский оркестр',
+      'народники': 'русский оркестр',
+      'оркестр русских народных инструментов': 'русский оркестр',
       
       // Жанры и стили
       'рок': 'рок rock',
