@@ -322,7 +322,7 @@ export class PhilharmonicTelegramBot {
           keyboard: [
             [{ text: '🎫 Билеты' }, { text: '📞 Связаться с нами' }],
             [{ text: '🎵 Найти концерты' }, { text: '🕐 Время работы' }],
-            [{ text: '📍 Адрес' }],
+            [{ text: '📍 Адрес' }, { text: '🔄 Начало' }],
             [{ text: '🎭 Пушкинская карта' }, { text: '👶 Для детей' }]
           ],
           resize_keyboard: true,
@@ -409,6 +409,11 @@ export class PhilharmonicTelegramBot {
 
       if (userText === '👶 Для детей') {
         await this.handleChildrenEvents(chatId);
+        return;
+      }
+
+      if (userText === '🔄 Начало') {
+        await this.handleRestart(chatId);
         return;
       }
 
@@ -750,6 +755,47 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
     message += 'Например: "5 июля", "Хоровая капелла", "Джаз"';
 
     await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+  }
+
+  private async handleRestart(chatId: number) {
+    console.log('Restarting dialog for user:', chatId);
+    
+    // Очищаем контекст пользователя
+    this.userContexts.delete(chatId);
+    
+    // Отправляем приветственное сообщение как при /start
+    const greetings = [
+      '🎭 Добро пожаловать в Хабаровскую краевую филармонию!',
+      '🎼 Здравствуйте! Рад приветствовать Вас в филармонии!',
+      '🎵 Добро пожаловать! Давайте найдем для Вас идеальный концерт!'
+    ];
+    const greeting = greetings[Math.floor(Math.random() * greetings.length)];
+
+    const welcomeMessage = `${greeting}
+
+Я помогу Вам:
+🎫 Найти и забронировать билеты
+🎼 Подобрать концерты по вкусу
+📞 Получить контактную информацию
+🏛️ Узнать расписание и адреса
+
+Попробуйте написать "рок", "дискотека 90-х" или используйте команды ниже!`;
+
+    const options = {
+      reply_markup: {
+        keyboard: [
+          [{ text: '🎫 Билеты' }, { text: '📞 Связаться с нами' }],
+          [{ text: '🎵 Найти концерты' }, { text: '🕐 Время работы' }],
+          [{ text: '📍 Адрес' }, { text: '🔄 Начало' }],
+          [{ text: '🎭 Пушкинская карта' }, { text: '👶 Для детей' }]
+        ],
+        resize_keyboard: true,
+        one_time_keyboard: false
+      }
+    };
+
+    await this.bot.sendMessage(chatId, welcomeMessage, options);
+    console.log('Dialog restarted successfully for user:', chatId);
   }
 }
 

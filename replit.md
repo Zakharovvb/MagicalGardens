@@ -158,6 +158,12 @@ Changelog:
   - Context preserved across different query types for natural conversation flow
   - Users can get all items from their last specific category rather than all events
   - Enhanced user experience with contextually aware responses
+- July 02, 2025. Added dialog restart functionality
+  - Added "🔄 Начало" button to restart conversation from beginning
+  - Button clears user context and sends fresh welcome message
+  - Provides easy way to reset conversation state and start over
+  - Updated keyboard layout to include restart option alongside address button
+  - Users can now easily return to initial state without typing /start command
 ```
 
 ## User Preferences
