@@ -202,17 +202,28 @@ export class MemStorage implements IStorage {
       
       // Date filter (now supports multiple dates separated by |)
       const matchesDate = !filters?.date || (() => {
+        // Проверяем, что у события есть дата
+        if (!event.date || typeof event.date !== 'string') {
+          return false;
+        }
+        
         if (filters.date.includes('|')) {
           const dates = filters.date.split('|');
           return dates.some(date => {
             // Format event date (YYYY-MM-DD) to DD.MM for comparison
             const eventDate = event.date.split('-');
+            if (eventDate.length < 3 || !eventDate[1] || !eventDate[2]) {
+              return false;
+            }
             const formattedEventDate = `${eventDate[2].padStart(2, '0')}.${eventDate[1].padStart(2, '0')}`;
             return formattedEventDate === date;
           });
         } else {
           // Single date comparison
           const eventDate = event.date.split('-');
+          if (eventDate.length < 3 || !eventDate[1] || !eventDate[2]) {
+            return false;
+          }
           const formattedEventDate = `${eventDate[2].padStart(2, '0')}.${eventDate[1].padStart(2, '0')}`;
           return formattedEventDate === filters.date;
         }
@@ -220,7 +231,18 @@ export class MemStorage implements IStorage {
       
       // Time of day filter
       const matchesTimeOfDay = !filters?.timeOfDay || (() => {
-        const eventTime = parseInt(event.time.split(':')[0]);
+        if (!event.time || typeof event.time !== 'string') {
+          return true; // Если времени нет, пропускаем фильтр
+        }
+        const timeParts = event.time.split(':');
+        if (timeParts.length === 0 || !timeParts[0]) {
+          return true;
+        }
+        const eventTime = parseInt(timeParts[0]);
+        if (isNaN(eventTime)) {
+          return true;
+        }
+        
         if (filters.timeOfDay === 'day') {
           return eventTime >= 10 && eventTime < 17; // 10:00 - 16:59
         } else if (filters.timeOfDay === 'evening') {
