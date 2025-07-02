@@ -218,10 +218,14 @@ interface UserContext {
   lastResults?: Event[];
 }
 
+// Список администраторов (укажите ваш Telegram ID)
+const ADMIN_IDS = [459915410, 5792078184]; // Замените на ваши реальные ID
+
 export class PhilharmonicTelegramBot {
   private bot: TelegramBot;
   private isPolling = false;
   private userContexts: Map<number, UserContext> = new Map();
+  private userIds: Set<number> = new Set(); // Хранение ID всех пользователей
 
   constructor() {
     console.log('Initializing Telegram bot...');
@@ -374,7 +378,33 @@ export class PhilharmonicTelegramBot {
     const chatId = msg.chat.id;
     const userText = msg.text || '';
 
+    // Сохраняем ID пользователя
+    this.userIds.add(chatId);
+
     console.log(`[handleTextMessage] Processing: "${userText}" from chat: ${chatId}`);
+    
+    // Проверяем админские команды
+    if (ADMIN_IDS.includes(chatId)) {
+      if (userText.startsWith('/admin_broadcast ')) {
+        await this.handleAdminBroadcast(chatId, userText.substring(16));
+        return;
+      }
+      
+      if (userText === '/admin_stats') {
+        await this.handleAdminStats(chatId);
+        return;
+      }
+      
+      if (userText === '/admin_maintenance_on') {
+        await this.handleMaintenanceMode(chatId, true);
+        return;
+      }
+      
+      if (userText === '/admin_maintenance_off') {
+        await this.handleMaintenanceMode(chatId, false);
+        return;
+      }
+    }
 
     try {
       // Обработка кнопок клавиатуры
@@ -868,6 +898,83 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
     }
     
     return expandedQuery;
+  }
+
+  // Админские методы
+  private async handleAdminBroadcast(adminChatId: number, message: string) {
+    if (!message.trim()) {
+      await this.bot.sendMessage(adminChatId, 
+        'Использование: /admin_broadcast <сообщение>\n\nПример:\n/admin_broadcast 🔧 Бот временно на техническом обслуживании. Вернемся через час!');
+      return;
+    }
+
+    const userCount = this.userIds.size;
+    let successCount = 0;
+    let failCount = 0;
+
+    await this.bot.sendMessage(adminChatId, `📢 Начинаю рассылку сообщения ${userCount} пользователям...`);
+
+    for (const userId of this.userIds) {
+      try {
+        await this.bot.sendMessage(userId, `📢 **Объявление администрации:**\n\n${message}`, 
+          { parse_mode: 'Markdown' });
+        successCount++;
+        
+        // Небольшая задержка между сообщениями
+        await new Promise(resolve => setTimeout(resolve, 100));
+      } catch (error) {
+        console.error(`Failed to send broadcast to user ${userId}:`, error);
+        failCount++;
+      }
+    }
+
+    await this.bot.sendMessage(adminChatId, 
+      `✅ Рассылка завершена!\n\n📊 Статистика:\n• Успешно: ${successCount}\n• Ошибок: ${failCount}\n• Всего пользователей: ${userCount}`);
+  }
+
+  private async handleAdminStats(adminChatId: number) {
+    const totalUsers = this.userIds.size;
+    const activeContexts = this.userContexts.size;
+    
+    const stats = `📊 **Статистика бота:**
+
+👥 Всего пользователей: ${totalUsers}
+💬 Активных диалогов: ${activeContexts}
+🤖 Статус: Работает
+⏰ Время работы: ${new Date().toLocaleString('ru-RU')}
+
+📝 **Админские команды:**
+/admin_broadcast <текст> - Рассылка всем
+/admin_stats - Статистика
+/admin_maintenance_on - Режим техобслуживания
+/admin_maintenance_off - Отключить техобслуживание`;
+
+    await this.bot.sendMessage(adminChatId, stats, { parse_mode: 'Markdown' });
+  }
+
+  private async handleMaintenanceMode(adminChatId: number, enabled: boolean) {
+    const message = enabled 
+      ? '🔧 **Технические работы**\n\n⚠️ Бот временно находится на техническом обслуживании.\n\nМы работаем над улучшением сервиса и скоро вернемся!\n\n📞 По срочным вопросам: +7 (4212) 31-63-68'
+      : '✅ **Техническое обслуживание завершено**\n\nБот снова в строю! Спасибо за ожидание.\n\n🎵 Теперь вы можете искать концерты и получать всю необходимую информацию.';
+
+    const userCount = this.userIds.size;
+    let successCount = 0;
+
+    await this.bot.sendMessage(adminChatId, 
+      `${enabled ? '🔧' : '✅'} Отправляю уведомление о ${enabled ? 'начале' : 'завершении'} технических работ ${userCount} пользователям...`);
+
+    for (const userId of this.userIds) {
+      try {
+        await this.bot.sendMessage(userId, message, { parse_mode: 'Markdown' });
+        successCount++;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      } catch (error) {
+        console.error(`Failed to send maintenance message to user ${userId}:`, error);
+      }
+    }
+
+    await this.bot.sendMessage(adminChatId, 
+      `✅ Уведомление отправлено!\n\n📊 Отправлено: ${successCount}/${userCount}`);
   }
 }
 
