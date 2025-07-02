@@ -136,11 +136,33 @@ function parseSmartQuery(query: string): {
     filters.genre = 'детские';
   }
 
+  // Проверка на конкретную дату в формате "6 июля", "06 июля", "6-го июля" и т.д.
+  const datePattern = /(\d{1,2})\s*(?:-го)?\s*(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/i;
+  const dateMatch = normalizedQuery.match(datePattern);
+  
+  if (dateMatch) {
+    const day = dateMatch[1];
+    const monthName = dateMatch[2].toLowerCase();
+    
+    const monthNumbers: { [key: string]: string } = {
+      'января': '01', 'февраля': '02', 'марта': '03', 'апреля': '04',
+      'мая': '05', 'июня': '06', 'июля': '07', 'августа': '08',
+      'сентября': '09', 'октября': '10', 'ноября': '11', 'декабря': '12'
+    };
+    
+    const monthNumber = monthNumbers[monthName];
+    if (monthNumber) {
+      filters.date = `${day.padStart(2, '0')}.${monthNumber}`;
+    }
+  }
+
   // Extract remaining keywords
   const excludeWords = [
     'сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье',
     'днем', 'вечером', 'дневной', 'вечерний', 'утром',
-    'детям', 'детский', 'детские', 'концерт', 'билет', 'билеты'
+    'детям', 'детский', 'детские', 'концерт', 'билет', 'билеты',
+    'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+    'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'
   ];
   
   const words = normalizedQuery.split(/\s+/);
@@ -148,7 +170,7 @@ function parseSmartQuery(query: string): {
     if (word.length > 2 && 
         !Object.keys(genreMap).includes(word) &&
         !excludeWords.includes(word) &&
-        !word.match(/\d+/)) {
+        !word.match(/^\d+$/)) {
       keywords.push(word);
     }
   });
