@@ -303,18 +303,18 @@ export class PhilharmonicTelegramBot {
 
 Я помогу вам:
 • Найти интересные мероприятия
-• Узнать контакты и адреса
 • Получить информацию о билетах
-• Получить справочную информацию
+• Связаться с нами
+• Узнать адреса и время работы
 
 Попробуйте написать "рок", "дискотека 90-х" или используйте команды ниже!`;
 
       const options = {
         reply_markup: {
           keyboard: [
-            [{ text: '🎫 Билеты' }, { text: '📞 Контакты' }],
-            [{ text: '🎵 Найти концерты' }, { text: '📋 Справочная информация' }],
-            [{ text: '📍 Адрес' }, { text: '🕐 Время работы' }]
+            [{ text: '🎫 Билеты' }, { text: '📞 Связаться с нами' }],
+            [{ text: '🎵 Найти концерты' }, { text: '🕐 Время работы' }],
+            [{ text: '📍 Адрес' }]
           ],
           resize_keyboard: true,
           one_time_keyboard: false
@@ -372,13 +372,8 @@ export class PhilharmonicTelegramBot {
         return;
       }
 
-      if (userText === '📞 Контакты') {
-        await this.handleContacts(chatId);
-        return;
-      }
-
-      if (userText === '📋 Справочная информация') {
-        await this.handleOperator(chatId);
+      if (userText === '📞 Связаться с нами') {
+        await this.handleContactsAndInfo(chatId);
         return;
       }
 
@@ -446,12 +441,12 @@ export class PhilharmonicTelegramBot {
     await this.bot.sendMessage(chatId, FAQ_RESPONSES.билеты);
   }
 
-  private async handleContacts(chatId: number) {
-    await this.bot.sendMessage(chatId, FAQ_RESPONSES.контакты);
-  }
+  private async handleContactsAndInfo(chatId: number) {
+    const combinedResponse = `${FAQ_RESPONSES.контакты}
 
-  private async handleOperator(chatId: number) {
-    await this.bot.sendMessage(chatId, generateContactResponse("оператор"), {
+${generateContactResponse("оператор")}`;
+    
+    await this.bot.sendMessage(chatId, combinedResponse, {
       parse_mode: 'Markdown'
     });
   }
