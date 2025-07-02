@@ -579,14 +579,13 @@ export class PhilharmonicTelegramBot {
   }
 
   private async handleContactsAndInfo(chatId: number) {
-    const contactResponse = `📞 Контакты:
-
-Касса: +7 (4212) 31-63-68
+    const contactResponse = `Касса: +7 (4212) 31-63-68
 Администрация зала: +7 (4212) 32-59-19
 Отдел продаж: +7 (4212) 32-89-51
-
 Email: habfil@mail.ru
 Сайт: phildv.ru
+https://vk.com/phildv 
+https://t.me/filarmoniya_khv 
 
 Или посетите кассу по адресу ул. Шевченко, 7`;
     
