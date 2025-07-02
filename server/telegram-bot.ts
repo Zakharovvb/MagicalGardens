@@ -188,7 +188,6 @@ function parseSmartQuery(query: string): {
   const words = normalizedQuery.split(/\s+/);
   words.forEach(word => {
     if (word.length > 2 && 
-        !Object.keys(genreMap).includes(word) &&
         !excludeWords.includes(word) &&
         !word.match(/^\d+$/)) {
       keywords.push(word);
