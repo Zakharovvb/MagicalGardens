@@ -184,6 +184,12 @@ Changelog:
   - Fixed FAQ interference with search queries through debugging and selective removal
   - Cleaned up code references to removed FAQ section to prevent LSP errors
   - System successfully finds concerts for Оркестр русских народных инструментов "РУССКИЙ ОРКЕСТР"
+- July 02, 2025. Implemented administrative broadcast system for maintenance announcements
+  - Added user ID tracking for all bot interactions
+  - Created admin-only commands: /admin_broadcast, /admin_maintenance_on/off, /admin_stats
+  - Enables mass notifications about technical maintenance before system downtime
+  - Professional maintenance messages with contact information for urgent inquiries
+  - Administrator can manage bot status and communicate with all users simultaneously
 ```
 
 ## User Preferences
