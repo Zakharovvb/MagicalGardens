@@ -171,6 +171,12 @@ Changelog:
   - Added genre synonyms (рок, джаз, классика) and general music terms
   - Enhanced search accuracy by matching common abbreviations and colloquialisms
   - System logs synonym applications for debugging and optimization
+- July 02, 2025. Enhanced general query handling and synonym consistency
+  - Fixed "концерты" query to trigger refinement suggestions when no direct results found
+  - Added "русский оркестр" synonyms to match "ОРНИ" behavior for consistency
+  - Expanded general query detection: "музыка", "программа", "репертуар", "афиша"
+  - System now shows refinement options even when search yields no results
+  - Improved user experience for broad informational queries
 ```
 
 ## User Preferences
