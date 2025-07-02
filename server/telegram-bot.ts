@@ -419,6 +419,23 @@ export class PhilharmonicTelegramBot {
         return;
       }
 
+      // Специальная обработка запросов "все" и "все концерты"
+      if (this.isShowAllQuery(userText)) {
+        console.log('Show all query detected:', userText);
+        const allEvents = await storage.getAllEvents();
+        console.log('Found all events count:', allEvents.length);
+        
+        const responseText = `Все мероприятия (${allEvents.length}):`;
+        await this.bot.sendMessage(chatId, responseText);
+        
+        // Отправка всех карточек событий
+        for (const event of allEvents) {
+          await this.sendEventCard(chatId, event);
+        }
+        console.log('All event cards sent successfully');
+        return;
+      }
+
       // Интеллектуальный поиск событий с парсингом запроса
       console.log('Starting smart query parsing for:', userText);
       try {
