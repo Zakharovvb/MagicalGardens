@@ -30,6 +30,132 @@ function checkForFAQKeywords(query: string): string | null {
   return null;
 }
 
+// Smart query parsing function
+function parseSmartQuery(query: string): {
+  keywords: string[];
+  filters: {
+    genre?: string;
+    venue?: string;
+    priceMax?: number;
+    date?: string;
+    timeOfDay?: 'day' | 'evening';
+    audienceType?: 'kids' | 'family' | 'adult';
+  };
+} {
+  const normalizedQuery = query.toLowerCase();
+  const keywords: string[] = [];
+  const filters: any = {};
+
+  // Date parsing with current dates
+  const getCurrentDates = () => {
+    const now = new Date();
+    const today = new Date(now);
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    
+    const currentDay = now.getDay();
+    const saturday = new Date(now);
+    const sunday = new Date(now);
+    
+    if (currentDay === 0) {
+      saturday.setDate(saturday.getDate() + 6);
+      sunday.setDate(sunday.getDate() + 7);
+    } else if (currentDay === 6) {
+      saturday.setDate(saturday.getDate());
+      sunday.setDate(sunday.getDate() + 1);
+    } else {
+      saturday.setDate(saturday.getDate() + (6 - currentDay));
+      sunday.setDate(sunday.getDate() + (7 - currentDay));
+    }
+    
+    const formatDate = (date: Date) => {
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      return `${day}.${month}`;
+    };
+    
+    return {
+      today: formatDate(today),
+      tomorrow: formatDate(tomorrow),
+      saturday: formatDate(saturday),
+      sunday: formatDate(sunday)
+    };
+  };
+
+  const dates = getCurrentDates();
+  const matchedDates: string[] = [];
+
+  if (normalizedQuery.includes('сегодня')) {
+    matchedDates.push(dates.today);
+  }
+  if (normalizedQuery.includes('завтра')) {
+    matchedDates.push(dates.tomorrow);
+  }
+  if (normalizedQuery.includes('выходные') || normalizedQuery.includes('выходных')) {
+    matchedDates.push(dates.saturday, dates.sunday);
+  }
+  if (normalizedQuery.includes('субботу') || normalizedQuery.includes('суббота')) {
+    matchedDates.push(dates.saturday);
+  }
+  if (normalizedQuery.includes('воскресенье') || normalizedQuery.includes('воскресенья')) {
+    matchedDates.push(dates.sunday);
+  }
+
+  if (matchedDates.length > 0) {
+    filters.date = matchedDates.join('|');
+  }
+
+  // Genre parsing
+  const genreMap = {
+    'джаз': 'джаз',
+    'классика': 'классика',
+    'классический': 'классика',
+    'симфон': 'классика',
+    'народный': 'фолк',
+    'детский': 'детские',
+    'детские': 'детские'
+  };
+
+  Object.entries(genreMap).forEach(([key, value]) => {
+    if (normalizedQuery.includes(key)) {
+      filters.genre = value;
+    }
+  });
+
+  // Time of day
+  if (normalizedQuery.includes('днем') || normalizedQuery.includes('дневной') || normalizedQuery.includes('утром')) {
+    filters.timeOfDay = 'day';
+  }
+  if (normalizedQuery.includes('вечером') || normalizedQuery.includes('вечерний')) {
+    filters.timeOfDay = 'evening';
+  }
+
+  // Audience type
+  if (normalizedQuery.includes('детям') || normalizedQuery.includes('детский') || normalizedQuery.includes('детские')) {
+    filters.audienceType = 'kids';
+    filters.genre = 'детские';
+  }
+
+  // Extract remaining keywords
+  const excludeWords = [
+    'сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье',
+    'днем', 'вечером', 'дневной', 'вечерний', 'утром',
+    'детям', 'детский', 'детские', 'концерт', 'билет', 'билеты'
+  ];
+  
+  const words = normalizedQuery.split(/\s+/);
+  words.forEach(word => {
+    if (word.length > 2 && 
+        !Object.keys(genreMap).includes(word) &&
+        !excludeWords.includes(word) &&
+        !word.match(/\d+/)) {
+      keywords.push(word);
+    }
+  });
+
+  return { keywords, filters };
+}
+
 // Generate bot response
 function generateBotResponse(query: string, results: Event[]): string {
   if (results.length === 0) {
@@ -184,8 +310,9 @@ export class PhilharmonicTelegramBot {
         return;
       }
 
-      // Поиск событий
-      const events = await storage.searchEvents(userText);
+      // Интеллектуальный поиск событий с парсингом запроса
+      const parsedQuery = parseSmartQuery(userText);
+      const events = await storage.searchEvents(parsedQuery.keywords.join(' '), parsedQuery.filters);
       const botResponse = generateBotResponse(userText, events);
 
       await this.bot.sendMessage(chatId, botResponse);

@@ -12,6 +12,8 @@ export interface IStorage {
     venue?: string;
     priceMax?: number;
     date?: string;
+    timeOfDay?: 'day' | 'evening';
+    audienceType?: 'kids' | 'family' | 'adult';
   }): Promise<Event[]>;
   
   // Messages
@@ -176,6 +178,8 @@ export class MemStorage implements IStorage {
     venue?: string;
     priceMax?: number;
     date?: string;
+    timeOfDay?: 'day' | 'evening';
+    audienceType?: 'kids' | 'family' | 'adult';
   }): Promise<Event[]> {
     const allEvents = Array.from(this.events.values());
     const queryLower = query.toLowerCase();
@@ -196,13 +200,65 @@ export class MemStorage implements IStorage {
       const matchesVenue = !filters?.venue || 
         event.venue.toLowerCase().includes(filters.venue.toLowerCase());
       
-      // Date filter
-      const matchesDate = !filters?.date || event.date === filters.date;
+      // Date filter (now supports multiple dates separated by |)
+      const matchesDate = !filters?.date || (() => {
+        if (filters.date.includes('|')) {
+          const dates = filters.date.split('|');
+          return dates.some(date => {
+            // Format event date (YYYY-MM-DD) to DD.MM for comparison
+            const eventDate = event.date.split('-');
+            const formattedEventDate = `${eventDate[2].padStart(2, '0')}.${eventDate[1].padStart(2, '0')}`;
+            return formattedEventDate === date;
+          });
+        } else {
+          // Single date comparison
+          const eventDate = event.date.split('-');
+          const formattedEventDate = `${eventDate[2].padStart(2, '0')}.${eventDate[1].padStart(2, '0')}`;
+          return formattedEventDate === filters.date;
+        }
+      })();
+      
+      // Time of day filter
+      const matchesTimeOfDay = !filters?.timeOfDay || (() => {
+        const eventTime = parseInt(event.time.split(':')[0]);
+        if (filters.timeOfDay === 'day') {
+          return eventTime >= 10 && eventTime < 17; // 10:00 - 16:59
+        } else if (filters.timeOfDay === 'evening') {
+          return eventTime >= 17 && eventTime <= 23; // 17:00 - 23:00
+        }
+        return true;
+      })();
+      
+      // Audience type filter
+      const matchesAudienceType = !filters?.audienceType || (() => {
+        const title = event.title.toLowerCase();
+        const genre = event.genre.toLowerCase();
+        const description = event.description.toLowerCase();
+        const ageRestriction = event.ageRestriction?.toLowerCase() || '';
+        
+        if (filters.audienceType === 'kids') {
+          return genre.includes('детск') || 
+                 title.includes('детск') || 
+                 description.includes('детск') ||
+                 ageRestriction.includes('0+') ||
+                 ageRestriction.includes('3+') ||
+                 ageRestriction.includes('6+');
+        } else if (filters.audienceType === 'family') {
+          return !ageRestriction.includes('18+') && 
+                 !ageRestriction.includes('21+') &&
+                 (ageRestriction.includes('0+') || 
+                  ageRestriction.includes('6+') || 
+                  ageRestriction.includes('12+') ||
+                  title.includes('семейн') ||
+                  description.includes('семейн'));
+        }
+        return true;
+      })();
       
       // Price filter (basic implementation)
       const matchesPrice = !filters?.priceMax || true; // Simplified for now
       
-      return matchesQuery && matchesGenre && matchesVenue && matchesDate && matchesPrice;
+      return matchesQuery && matchesGenre && matchesVenue && matchesDate && matchesTimeOfDay && matchesAudienceType && matchesPrice;
     });
   }
 

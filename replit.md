@@ -118,6 +118,13 @@ Changelog:
   - Added comprehensive error handling and logging for debugging
   - Successfully connected bot to @Zakh_007bot with user's token
   - Bot now receives and responds to messages correctly
+- July 02, 2025. Enhanced contact system and intelligent date/time recognition
+  - Removed "Reception" from operator contacts and made phone numbers clickable
+  - Removed voice recognition suggestions for mobile users
+  - Added smart date parsing: "сегодня", "завтра", "выходные", "суббота", "воскресенье"
+  - Implemented time of day filtering: "днем", "вечером", "утром"
+  - Added audience type recognition: "детям", "семейный"
+  - Enhanced search engine to support natural language temporal queries
 ```
 
 ## User Preferences

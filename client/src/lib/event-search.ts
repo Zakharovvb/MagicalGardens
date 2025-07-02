@@ -3,6 +3,81 @@ export interface SearchFilters {
   venue?: string;
   priceMax?: number;
   date?: string;
+  timeOfDay?: 'day' | 'evening';
+  audienceType?: 'kids' | 'family' | 'adult';
+}
+
+// Функция для получения текущих дат
+function getCurrentDates() {
+  const now = new Date();
+  const today = new Date(now);
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  
+  // Выходные (суббота и воскресенье текущей недели)
+  const currentDay = now.getDay(); // 0 = воскресенье, 6 = суббота
+  const saturday = new Date(now);
+  const sunday = new Date(now);
+  
+  // Получаем ближайшие субботу и воскресенье
+  if (currentDay === 0) { // воскресенье
+    saturday.setDate(saturday.getDate() + 6);
+    sunday.setDate(sunday.getDate() + 7);
+  } else if (currentDay === 6) { // суббота
+    saturday.setDate(saturday.getDate());
+    sunday.setDate(sunday.getDate() + 1);
+  } else { // понедельник-пятница
+    saturday.setDate(saturday.getDate() + (6 - currentDay));
+    sunday.setDate(sunday.getDate() + (7 - currentDay));
+  }
+  
+  return {
+    today: formatDateForComparison(today),
+    tomorrow: formatDateForComparison(tomorrow),
+    saturday: formatDateForComparison(saturday),
+    sunday: formatDateForComparison(sunday)
+  };
+}
+
+// Функция для форматирования даты для сравнения
+function formatDateForComparison(date: Date): string {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${day}.${month}`;
+}
+
+// Функция для парсинга естественных временных запросов
+function parseDateQuery(query: string): string[] {
+  const normalizedQuery = query.toLowerCase();
+  const dates = getCurrentDates();
+  const matchedDates: string[] = [];
+  
+  // Сегодня
+  if (normalizedQuery.includes('сегодня')) {
+    matchedDates.push(dates.today);
+  }
+  
+  // Завтра
+  if (normalizedQuery.includes('завтра')) {
+    matchedDates.push(dates.tomorrow);
+  }
+  
+  // Выходные
+  if (normalizedQuery.includes('выходные') || normalizedQuery.includes('выходных')) {
+    matchedDates.push(dates.saturday, dates.sunday);
+  }
+  
+  // Суббота
+  if (normalizedQuery.includes('субботу') || normalizedQuery.includes('суббота')) {
+    matchedDates.push(dates.saturday);
+  }
+  
+  // Воскресенье
+  if (normalizedQuery.includes('воскресенье') || normalizedQuery.includes('воскресенья')) {
+    matchedDates.push(dates.sunday);
+  }
+  
+  return matchedDates;
 }
 
 export function parseSearchQuery(query: string): {
@@ -23,6 +98,9 @@ export function parseSearchQuery(query: string): {
     'детский': 'детские',
     'детские': 'детские',
     'семейный': 'детские',
+    'симфон': 'классика',
+    'камерный': 'камерная музыка',
+    'хор': 'хоровая музыка'
   };
 
   // Extract venue keywords
@@ -32,11 +110,30 @@ export function parseSearchQuery(query: string): {
     'малый зал': 'Малый зал',
   };
 
-  // Extract date keywords
-  const dateKeywords = [
-    'выходные', 'суббота', 'воскресенье', 'завтра', 'сегодня',
-    'следующая неделя', 'на неделе', 'в январе', 'в феврале'
-  ];
+  // Parse time of day
+  if (normalizedQuery.includes('днем') || normalizedQuery.includes('дневной') || normalizedQuery.includes('утром')) {
+    filters.timeOfDay = 'day';
+  }
+  
+  if (normalizedQuery.includes('вечером') || normalizedQuery.includes('вечерний')) {
+    filters.timeOfDay = 'evening';
+  }
+
+  // Parse audience type
+  if (normalizedQuery.includes('детям') || normalizedQuery.includes('детский') || normalizedQuery.includes('детские')) {
+    filters.audienceType = 'kids';
+    filters.genre = 'детские'; // автоматически добавляем жанр
+  }
+  
+  if (normalizedQuery.includes('семейный') || normalizedQuery.includes('семьей')) {
+    filters.audienceType = 'family';
+  }
+
+  // Parse date keywords
+  const dateMatches = parseDateQuery(normalizedQuery);
+  if (dateMatches.length > 0) {
+    filters.date = dateMatches.join('|'); // Для поиска по нескольким датам
+  }
 
   // Extract price keywords
   const priceMatch = normalizedQuery.match(/до\s*(\d+)/);
@@ -58,13 +155,20 @@ export function parseSearchQuery(query: string): {
     }
   });
 
-  // Extract remaining keywords
+  // Extract remaining keywords (исключаем временные и возрастные маркеры)
+  const excludeWords = [
+    'сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье',
+    'днем', 'вечером', 'дневной', 'вечерний', 'утром',
+    'детям', 'детский', 'детские', 'семейный', 'семьей',
+    'концерт', 'билет', 'билеты', 'мероприятие', 'программа'
+  ];
+  
   const words = normalizedQuery.split(/\s+/);
   words.forEach(word => {
     if (word.length > 2 && 
         !Object.keys(genreMap).includes(word) &&
         !Object.keys(venueMap).some(v => v.includes(word)) &&
-        !dateKeywords.some(d => d.includes(word)) &&
+        !excludeWords.includes(word) &&
         !word.match(/\d+/)) {
       keywords.push(word);
     }
