@@ -177,16 +177,30 @@ export class PhilharmonicTelegramBot {
   constructor() {
     console.log('Initializing Telegram bot...');
     this.bot = new TelegramBot(TELEGRAM_TOKEN, { 
-      polling: true
+      polling: false  // Отключаем автополling
     });
     
     // Добавляем обработчик для успешного запуска polling
     this.bot.on('polling_error', (error) => {
       console.error('Telegram polling error:', error);
+      // При конфликте ждем и пытаемся заново
+      if (error.message.includes('409') || error.message.includes('Conflict')) {
+        console.log('Polling conflict detected, waiting before retry...');
+        setTimeout(() => {
+          if (!this.isPolling) {
+            this.startBot();
+          }
+        }, 5000);
+      }
     });
 
     this.setupHandlers();
-    this.startBot();
+    
+    // Запускаем с задержкой, чтобы избежать конфликтов
+    setTimeout(() => {
+      this.startBot();
+    }, 2000);
+    
     console.log('Telegram bot initialized with token:', TELEGRAM_TOKEN ? 'Token present' : 'No token');
   }
 
