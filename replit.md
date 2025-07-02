@@ -190,6 +190,12 @@ Changelog:
   - Enables mass notifications about technical maintenance before system downtime
   - Professional maintenance messages with contact information for urgent inquiries
   - Administrator can manage bot status and communicate with all users simultaneously
+- July 02, 2025. Updated contact information format with social media links
+  - Reformatted contact section to clean text without extra formatting symbols
+  - Added VKontakte link: https://vk.com/phildv
+  - Added Telegram channel link: https://t.me/filarmoniya_khv
+  - Applied consistent formatting across web interface and Telegram bot
+  - Contact information now displays exactly as specified by administration
 ```
 
 ## User Preferences
