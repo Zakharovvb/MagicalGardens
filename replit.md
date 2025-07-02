@@ -125,6 +125,8 @@ Changelog:
   - Implemented time of day filtering: "днем", "вечером", "утром"
   - Added audience type recognition: "детям", "семейный"
   - Enhanced search engine to support natural language temporal queries
+  - Fixed Russian date parsing for Google Sheets format ("2 июля 2025")
+  - Resolved mobile polling conflicts and completed smart query testing
 ```
 
 ## User Preferences

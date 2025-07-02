@@ -181,8 +181,7 @@ export class MemStorage implements IStorage {
     timeOfDay?: 'day' | 'evening';
     audienceType?: 'kids' | 'family' | 'adult';
   }): Promise<Event[]> {
-    console.log('Search filters received:', filters);
-    console.log('Available events dates:', Array.from(this.events.values()).slice(0, 3).map(e => ({ title: e.title, date: e.date })));
+
     const allEvents = Array.from(this.events.values());
     const queryLower = query.toLowerCase();
     
@@ -229,21 +228,15 @@ export class MemStorage implements IStorage {
         };
         
         const eventDateFormatted = parseRussianDate(event.date);
-        console.log(`Event "${event.title}": original date="${event.date}", formatted="${eventDateFormatted}", looking for="${filters.date}"`);
-        
         if (!eventDateFormatted) {
           return false;
         }
         
         if (filters.date.includes('|')) {
           const dates = filters.date.split('|');
-          const match = dates.some(date => eventDateFormatted === date);
-          console.log(`Multiple date check: ${eventDateFormatted} in [${dates.join(', ')}] = ${match}`);
-          return match;
+          return dates.some(date => eventDateFormatted === date);
         } else {
-          const match = eventDateFormatted === filters.date;
-          console.log(`Single date check: ${eventDateFormatted} === ${filters.date} = ${match}`);
-          return match;
+          return eventDateFormatted === filters.date;
         }
       })();
       
