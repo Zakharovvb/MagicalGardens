@@ -192,15 +192,27 @@ export class PhilharmonicTelegramBot {
 
   private async startBot() {
     if (this.isPolling) {
-      return;
+      console.log('Bot is already polling, stopping first...');
+      await this.stopBot();
     }
 
     try {
-      await this.bot.startPolling();
+      // Добавляем небольшую задержку перед запуском
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      await this.bot.startPolling({
+        polling: {
+          interval: 1000,
+          params: {
+            timeout: 10
+          }
+        }
+      });
       this.isPolling = true;
       console.log('Telegram bot polling started successfully');
     } catch (error) {
       console.error('Failed to start polling:', error);
+      this.isPolling = false;
     }
   }
 
@@ -210,11 +222,15 @@ export class PhilharmonicTelegramBot {
     }
 
     try {
-      await this.bot.stopPolling();
+      await this.bot.stopPolling({ reason: 'Restarting bot instance' });
       this.isPolling = false;
       console.log('Telegram bot polling stopped');
+      
+      // Добавляем задержку для полной остановки
+      await new Promise(resolve => setTimeout(resolve, 500));
     } catch (error) {
       console.error('Error stopping bot:', error);
+      this.isPolling = false;
     }
   }
 
@@ -336,7 +352,7 @@ export class PhilharmonicTelegramBot {
         }
       } catch (searchError) {
         console.error('Error in search logic:', searchError);
-        console.error('Search error stack:', searchError.stack);
+        console.error('Search error stack:', (searchError as Error)?.stack);
         throw searchError;
       }
 
