@@ -177,6 +177,13 @@ Changelog:
   - Expanded general query detection: "музыка", "программа", "репертуар", "афиша"
   - System now shows refinement options even when search yields no results
   - Improved user experience for broad informational queries
+- July 02, 2025. Resolved synonym system conflicts and completed orchestra search functionality
+  - Removed conflicting "филармония" information card that blocked orchestra searches
+  - All orchestra synonyms now work correctly: ОРНИ, русский оркестр, народная музыка, народники
+  - Added comprehensive synonym mapping for all orchestra name variations
+  - Fixed FAQ interference with search queries through debugging and selective removal
+  - Cleaned up code references to removed FAQ section to prevent LSP errors
+  - System successfully finds concerts for Оркестр русских народных инструментов "РУССКИЙ ОРКЕСТР"
 ```
 
 ## User Preferences

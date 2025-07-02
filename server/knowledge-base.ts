@@ -312,10 +312,7 @@ export function findBestResponse(query: string): string | null {
     return FAQ_RESPONSES.время;
   }
   
-  // Проверяем о филармонии
-  if (queryLower.includes('филармон') || queryLower.includes('оркестр') || queryLower.includes('история')) {
-    return FAQ_RESPONSES.филармония;
-  }
+
   
   return null;
 }
