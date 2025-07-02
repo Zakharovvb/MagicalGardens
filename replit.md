@@ -139,6 +139,12 @@ Changelog:
   - Enhanced user experience with natural conversation flow
   - Added random response selection to avoid repetitive interactions
   - Prioritized polite responses before FAQ processing for better user engagement
+- July 02, 2025. Added specialized event categories with dedicated buttons
+  - Added "🎭 Пушкинская карта" button for Pushkin Card events from dedicated sheet
+  - Added "👶 Для детей" button for children's events from "Детские концерты" sheet
+  - Extended Google Sheets service to support multiple worksheets
+  - Implemented dynamic data loading from different sheets based on user selection
+  - Enhanced keyboard layout with 4 rows for better organization
 ```
 
 ## User Preferences

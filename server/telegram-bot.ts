@@ -1,6 +1,7 @@
 import TelegramBot from 'node-telegram-bot-api';
 import { storage } from './storage';
 import { FAQ_RESPONSES, generateContactResponse, findBestResponse } from './knowledge-base';
+import { googleSheetsService } from './google-sheets';
 import type { Event } from '@shared/schema';
 
 // FAQ keywords detection
@@ -314,7 +315,8 @@ export class PhilharmonicTelegramBot {
           keyboard: [
             [{ text: '🎫 Билеты' }, { text: '📞 Связаться с нами' }],
             [{ text: '🎵 Найти концерты' }, { text: '🕐 Время работы' }],
-            [{ text: '📍 Адрес' }]
+            [{ text: '📍 Адрес' }],
+            [{ text: '🎭 Пушкинская карта' }, { text: '👶 Для детей' }]
           ],
           resize_keyboard: true,
           one_time_keyboard: false
@@ -390,6 +392,16 @@ export class PhilharmonicTelegramBot {
       if (userText === '🎵 Найти концерты') {
         await this.bot.sendMessage(chatId, 
           'Напишите что ищете: жанр музыки, название группы или дату концерта.\n\nНапример: "рок", "дискотека 90-х", "классическая музыка"');
+        return;
+      }
+
+      if (userText === '🎭 Пушкинская карта') {
+        await this.handlePushkinCard(chatId);
+        return;
+      }
+
+      if (userText === '👶 Для детей') {
+        await this.handleChildrenEvents(chatId);
         return;
       }
 
@@ -506,6 +518,56 @@ ${event.description}
 ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞 Билеты по телефону: +7 (4212) 32-29-81'}`;
 
     await this.bot.sendMessage(chatId, detailedEventCard);
+  }
+
+  private async handlePushkinCard(chatId: number) {
+    try {
+      console.log('Fetching Pushkin Card events...');
+      const events = await googleSheetsService.fetchPushkinCardEvents();
+      
+      if (events.length === 0) {
+        await this.bot.sendMessage(chatId, 
+          '🎭 К сожалению, в данный момент мероприятий по Пушкинской карте не запланировано.\n\nСледите за обновлениями на нашем сайте phildv.ru');
+        return;
+      }
+
+      const responseText = `🎭 **Мероприятия по Пушкинской карте** (${events.length}):`;
+      await this.bot.sendMessage(chatId, responseText, { parse_mode: 'Markdown' });
+
+      // Отправка карточек событий
+      for (const event of events) {
+        await this.sendEventCard(chatId, event);
+      }
+    } catch (error) {
+      console.error('Error fetching Pushkin Card events:', error);
+      await this.bot.sendMessage(chatId, 
+        'Произошла ошибка при загрузке мероприятий по Пушкинской карте. Попробуйте позже или свяжитесь с оператором.');
+    }
+  }
+
+  private async handleChildrenEvents(chatId: number) {
+    try {
+      console.log('Fetching children events...');
+      const events = await googleSheetsService.fetchChildrenEvents();
+      
+      if (events.length === 0) {
+        await this.bot.sendMessage(chatId, 
+          '👶 В данный момент детских мероприятий не запланировано.\n\nСледите за обновлениями на нашем сайте phildv.ru');
+        return;
+      }
+
+      const responseText = `👶 **Детские мероприятия** (${events.length}):`;
+      await this.bot.sendMessage(chatId, responseText, { parse_mode: 'Markdown' });
+
+      // Отправка карточек событий
+      for (const event of events) {
+        await this.sendEventCard(chatId, event);
+      }
+    } catch (error) {
+      console.error('Error fetching children events:', error);
+      await this.bot.sendMessage(chatId, 
+        'Произошла ошибка при загрузке детских мероприятий. Попробуйте позже или свяжитесь с оператором.');
+    }
   }
 }
 

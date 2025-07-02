@@ -163,6 +163,69 @@ export class GoogleSheetsService {
     }
   }
 
+  async fetchEventsFromSheet(sheetName: string): Promise<Event[]> {
+    try {
+      console.log(`Fetching events from Google Sheets sheet: ${sheetName}`);
+      
+      const response = await this.sheets.spreadsheets.values.get({
+        spreadsheetId: SPREADSHEET_ID,
+        range: `${sheetName}!A:L`,
+      });
+
+      const rows = response.data.values;
+      if (!rows || rows.length === 0) {
+        console.log(`No data found in sheet: ${sheetName}`);
+        return [];
+      }
+
+      console.log(`Found ${rows.length} rows in sheet: ${sheetName}`);
+
+      // Skip header row
+      const dataRows = rows.slice(1);
+      const events: Event[] = [];
+
+      dataRows.forEach((row, index) => {
+        try {
+          const event: Event = {
+            id: index + 1,
+            title: row[0] || '',
+            artist: row[3] || 'Хабаровская краевая филармония',
+            date: this.formatDate(row[1]) || '',
+            time: row[2] || '',
+            venue: row[4] || '',
+            description: this.cleanDescription(row[10]) || '',
+            priceRange: row[6] || '',
+            ageRestriction: row[8] || '0+',
+            genre: this.extractGenre(row[0], row[10]),
+            ticketUrl: row[5] || 'https://phildv.ru',
+            imageUrl: row[7] || null,
+            featured: false,
+          };
+
+          if (event.title && event.artist && event.date) {
+            events.push(event);
+          }
+        } catch (error) {
+          console.error(`Error processing row ${index} in sheet ${sheetName}:`, error);
+        }
+      });
+
+      console.log(`Fetched ${events.length} events from sheet: ${sheetName}`);
+      return events;
+    } catch (error) {
+      console.error(`Error fetching events from sheet ${sheetName}:`, error);
+      return [];
+    }
+  }
+
+  async fetchPushkinCardEvents(): Promise<Event[]> {
+    return this.fetchEventsFromSheet('Пушкинская карта');
+  }
+
+  async fetchChildrenEvents(): Promise<Event[]> {
+    return this.fetchEventsFromSheet('Детские концерты');
+  }
+
   async testConnection(): Promise<boolean> {
     try {
       const response = await this.sheets.spreadsheets.get({
