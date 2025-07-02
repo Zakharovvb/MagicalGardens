@@ -163,12 +163,144 @@ export const FAQ_RESPONSES = {
 Или посетите кассу по адресу ул. Шевченко, 7
 
 Я могу помочь найти концерты, узнать цены и получить основную информацию!`
+  },
+
+  // Приветствия
+  "приветствия": {
+    утром: [
+      "Доброе утро! 🌅 Добро пожаловать в Хабаровскую краевую филармонию! Помогу найти концерты и ответить на вопросы.",
+      "Доброе утро! ☀️ Рад видеть вас! Что вас интересует в мире классической музыки?",
+      "Утро доброе! 🎼 Чем могу помочь? Ищете концерт или нужна информация о филармонии?"
+    ],
+    днем: [
+      "Добрый день! 🎵 Добро пожаловать в Хабаровскую краевую филармонию! Помогу с поиском концертов.",
+      "Здравствуйте! 🎭 Рад помочь с выбором культурных мероприятий. Что вас интересует?",
+      "Добрый день! 🎪 Чем могу быть полезен? Расскажу о концертах или отвечу на вопросы."
+    ],
+    вечером: [
+      "Добрый вечер! 🌆 Добро пожаловать! Может, подберем концерт на выходные?",
+      "Вечер добрый! 🎼 Помогу найти интересное мероприятие. Что предпочитаете?",
+      "Добрый вечер! 🎹 Рад видеть! Ищете что-то особенное в мире музыки?"
+    ],
+    общие: [
+      "Привет! 👋 Добро пожаловать в Хабаровскую краевую филармонию! Помогу найти концерты.",
+      "Здравствуйте! 🎵 Рад помочь с культурными мероприятиями. Что вас интересует?",
+      "Привет! 🎭 Чем могу помочь? Концерты, билеты, расписание?"
+    ]
+  },
+
+  // Вежливые ответы
+  "вежливость": {
+    благодарность: [
+      "Пожалуйста! 😊 Всегда рад помочь. Если будут еще вопросы - обращайтесь!",
+      "Не за что! 🎵 Рад был полезен. Хорошего дня!",
+      "На здоровье! Приходите на концерты! 🎼"
+    ],
+    прощание: [
+      "До свидания! 👋 Ждем вас на концертах!",
+      "Хорошего дня! 🌟 Заходите еще!",
+      "До встречи! 🎵 Приятно было помочь!"
+    ],
+    извинения: [
+      "Извините, не совсем понял ваш вопрос. Можете переформулировать?",
+      "Простите, попробуйте задать вопрос по-другому. Или используйте кнопки меню.",
+      "Извините за путаницу. Давайте я помогу найти нужную информацию!"
+    ]
   }
 };
+
+// Функция получения случайного элемента из массива
+function getRandomItem<T>(items: T[]): T {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+// Функция определения времени суток
+function getTimeOfDay(): 'утром' | 'днем' | 'вечером' {
+  const hour = new Date().getHours();
+  if (hour >= 6 && hour < 12) return 'утром';
+  if (hour >= 12 && hour < 18) return 'днем';
+  return 'вечером';
+}
+
+// Функция проверки на приветствие
+export function checkForGreeting(query: string): string | null {
+  const queryLower = query.toLowerCase().trim();
+  
+  const greetings = [
+    'привет', 'здравствуй', 'здравствуйте', 'добрый день', 'доброе утро', 'добрый вечер',
+    'добро пожаловать', 'салют', 'хай', 'hi', 'hello'
+  ];
+  
+  const isGreeting = greetings.some(greeting => queryLower.includes(greeting));
+  
+  if (isGreeting) {
+    const timeOfDay = getTimeOfDay();
+    const responses = FAQ_RESPONSES.приветствия as any;
+    
+    if (queryLower.includes('утро')) {
+      return getRandomItem(responses.утром);
+    } else if (queryLower.includes('день')) {
+      return getRandomItem(responses.днем);
+    } else if (queryLower.includes('вечер')) {
+      return getRandomItem(responses.вечером);
+    } else {
+      // Приветствие без времени - выбираем по текущему времени
+      return getRandomItem(responses[timeOfDay]);
+    }
+  }
+  
+  return null;
+}
+
+// Функция проверки на благодарность
+export function checkForThanks(query: string): string | null {
+  const queryLower = query.toLowerCase().trim();
+  
+  const thanksWords = [
+    'спасибо', 'благодарю', 'благодарность', 'спс', 'thanks', 'thank you'
+  ];
+  
+  const isThanks = thanksWords.some(word => queryLower.includes(word));
+  
+  if (isThanks) {
+    const responses = FAQ_RESPONSES.вежливость as any;
+    return getRandomItem(responses.благодарность);
+  }
+  
+  return null;
+}
+
+// Функция проверки на прощание
+export function checkForGoodbye(query: string): string | null {
+  const queryLower = query.toLowerCase().trim();
+  
+  const goodbyeWords = [
+    'пока', 'до свидания', 'прощай', 'увидимся', 'до встречи', 'bye', 'goodbye'
+  ];
+  
+  const isGoodbye = goodbyeWords.some(word => queryLower.includes(word));
+  
+  if (isGoodbye) {
+    const responses = FAQ_RESPONSES.вежливость as any;
+    return getRandomItem(responses.прощание);
+  }
+  
+  return null;
+}
 
 // Функция поиска подходящего ответа
 export function findBestResponse(query: string): string | null {
   const queryLower = query.toLowerCase();
+  
+  // Сначала проверяем вежливые фразы
+  const greetingResponse = checkForGreeting(query);
+  if (greetingResponse) return greetingResponse;
+  
+  const thanksResponse = checkForThanks(query);
+  if (thanksResponse) return thanksResponse;
+  
+  const goodbyeResponse = checkForGoodbye(query);
+  if (goodbyeResponse) return goodbyeResponse;
   
   // Проверяем билеты
   if (queryLower.includes('билет') || queryLower.includes('купить') || queryLower.includes('цена')) {

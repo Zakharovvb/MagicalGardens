@@ -1,6 +1,6 @@
 import TelegramBot from 'node-telegram-bot-api';
 import { storage } from './storage';
-import { FAQ_RESPONSES, generateContactResponse } from './knowledge-base';
+import { FAQ_RESPONSES, generateContactResponse, findBestResponse } from './knowledge-base';
 import type { Event } from '@shared/schema';
 
 // FAQ keywords detection
@@ -390,6 +390,13 @@ export class PhilharmonicTelegramBot {
       if (userText === '🎵 Найти концерты') {
         await this.bot.sendMessage(chatId, 
           'Напишите что ищете: жанр музыки, название группы или дату концерта.\n\nНапример: "рок", "дискотека 90-х", "классическая музыка"');
+        return;
+      }
+
+      // Проверка на вежливые фразы (приветствия, благодарности, прощания)
+      const politeResponse = findBestResponse(userText);
+      if (politeResponse) {
+        await this.bot.sendMessage(chatId, politeResponse);
         return;
       }
 

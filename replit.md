@@ -133,6 +133,12 @@ Changelog:
   - Enhanced user experience with interactive event exploration
   - Streamlined interface: combined contact/info buttons into single "Связаться с нами" 
   - Added direct navigation links to Яндекс Карты and 2ГИС for concert hall location
+- July 02, 2025. Enhanced bot with politeness and conversation support
+  - Added intelligent greeting system with time-based responses (morning/afternoon/evening)
+  - Implemented thank you and goodbye recognition with varied polite responses
+  - Enhanced user experience with natural conversation flow
+  - Added random response selection to avoid repetitive interactions
+  - Prioritized polite responses before FAQ processing for better user engagement
 ```
 
 ## User Preferences
