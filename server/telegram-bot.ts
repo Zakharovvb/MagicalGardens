@@ -105,22 +105,42 @@ function parseSmartQuery(query: string): {
     filters.date = matchedDates.join('|');
   }
 
-  // Genre parsing
-  const genreMap = {
-    'джаз': 'джаз',
-    'классика': 'классика',
-    'классический': 'классика',
-    'симфон': 'классика',
-    'народный': 'фолк',
-    'детский': 'детские',
-    'детские': 'детские'
-  };
+  // Проверка на составные названия (исполнители + жанры)
+  const compositePatterns = [
+    'классика рока',
+    'рок классика', 
+    'симфонический рок',
+    'джаз фьюжн',
+    'поп рок'
+  ];
 
-  Object.entries(genreMap).forEach(([key, value]) => {
-    if (normalizedQuery.includes(key)) {
-      filters.genre = value;
+  let isCompositeSearch = false;
+  compositePatterns.forEach(pattern => {
+    if (normalizedQuery.includes(pattern)) {
+      // Для составных названий ищем по всему названию как ключевому слову
+      keywords.push(...pattern.split(' '));
+      isCompositeSearch = true;
     }
   });
+
+  // Genre parsing (только если не составной поиск)
+  if (!isCompositeSearch) {
+    const genreMap = {
+      'джаз': 'джаз',
+      'классика': 'классика',
+      'классический': 'классика',
+      'симфон': 'классика',
+      'народный': 'фолк',
+      'детский': 'детские',
+      'детские': 'детские'
+    };
+
+    Object.entries(genreMap).forEach(([key, value]) => {
+      if (normalizedQuery.includes(key)) {
+        filters.genre = value;
+      }
+    });
+  }
 
   // Time of day
   if (normalizedQuery.includes('днем') || normalizedQuery.includes('дневной') || normalizedQuery.includes('утром')) {
