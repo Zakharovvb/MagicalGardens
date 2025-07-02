@@ -212,9 +212,16 @@ function generateBotResponse(query: string, results: Event[]): string {
 
 const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 
+interface UserContext {
+  lastQuery?: string;
+  lastQueryType?: 'general' | 'pushkin' | 'children';
+  lastResults?: Event[];
+}
+
 export class PhilharmonicTelegramBot {
   private bot: TelegramBot;
   private isPolling = false;
+  private userContexts: Map<number, UserContext> = new Map();
 
   constructor() {
     console.log('Initializing Telegram bot...');
@@ -422,6 +429,36 @@ export class PhilharmonicTelegramBot {
       // Специальная обработка запросов "все" и "все концерты"
       if (this.isShowAllQuery(userText)) {
         console.log('Show all query detected:', userText);
+        const userContext = this.userContexts.get(chatId);
+        
+        // Если есть контекст последнего запроса, используем его
+        if (userContext && userContext.lastResults && userContext.lastResults.length > 0) {
+          console.log(`Using context from last ${userContext.lastQueryType} query`);
+          const events = userContext.lastResults;
+          
+          let responseText = '';
+          switch (userContext.lastQueryType) {
+            case 'pushkin':
+              responseText = `🎭 Все мероприятия по Пушкинской карте (${events.length}):`;
+              break;
+            case 'children':
+              responseText = `👶 Все детские мероприятия (${events.length}):`;
+              break;
+            default:
+              responseText = `Все найденные мероприятия (${events.length}):`;
+          }
+          
+          await this.bot.sendMessage(chatId, responseText);
+          
+          // Отправка карточек событий из контекста
+          for (const event of events) {
+            await this.sendEventCard(chatId, event);
+          }
+          console.log('Context-based event cards sent successfully');
+          return;
+        }
+        
+        // Если контекста нет, показываем все мероприятия
         const allEvents = await storage.getAllEvents();
         console.log('Found all events count:', allEvents.length);
         
@@ -445,6 +482,13 @@ export class PhilharmonicTelegramBot {
         console.log('Searching events with keywords:', parsedQuery.keywords.join(' '), 'and filters:', parsedQuery.filters);
         const events = await storage.searchEvents(parsedQuery.keywords.join(' '), parsedQuery.filters);
         console.log('Found events count:', events.length);
+        
+        // Сохраняем контекст поискового запроса
+        this.userContexts.set(chatId, {
+          lastQuery: userText,
+          lastQueryType: 'general',
+          lastResults: events
+        });
         
         // Если найдено много событий (>3) и запрос был общим, предлагаем уточнение
         // Исключение: если пользователь просит показать все
@@ -549,6 +593,13 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
       console.log('Fetching Pushkin Card events...');
       const events = await googleSheetsService.fetchPushkinCardEvents();
       
+      // Сохраняем контекст пользователя
+      this.userContexts.set(chatId, {
+        lastQuery: 'Пушкинская карта',
+        lastQueryType: 'pushkin',
+        lastResults: events
+      });
+      
       if (events.length === 0) {
         await this.bot.sendMessage(chatId, 
           '🎭 К сожалению, в данный момент мероприятий по Пушкинской карте не запланировано.\n\nСледите за обновлениями на нашем сайте phildv.ru');
@@ -579,6 +630,13 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
     try {
       console.log('Fetching children events...');
       const events = await googleSheetsService.fetchChildrenEvents();
+      
+      // Сохраняем контекст пользователя
+      this.userContexts.set(chatId, {
+        lastQuery: 'Детские мероприятия',
+        lastQueryType: 'children',
+        lastResults: events
+      });
       
       if (events.length === 0) {
         await this.bot.sendMessage(chatId, 

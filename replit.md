@@ -152,6 +152,12 @@ Changelog:
   - Added "show all" detection ("все", "покажи все", "всё") to bypass filtering when requested
   - Applied smart filtering to specialized category buttons (Pushkin Card, Children events)
   - Enhanced user experience by preventing information overload while maintaining full access
+- July 02, 2025. Added contextual memory system for intelligent "show all" behavior
+  - Implemented user context tracking for last query and results
+  - "Все" now shows results from last category (Pushkin Card, Children, or general search)
+  - Context preserved across different query types for natural conversation flow
+  - Users can get all items from their last specific category rather than all events
+  - Enhanced user experience with contextually aware responses
 ```
 
 ## User Preferences
