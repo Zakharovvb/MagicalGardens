@@ -305,7 +305,7 @@ export class PhilharmonicTelegramBot {
 • Найти интересные мероприятия
 • Узнать контакты и адреса
 • Получить информацию о билетах
-• Связаться с оператором
+• Получить справочную информацию
 
 Попробуйте написать "рок", "дискотека 90-х" или используйте команды ниже!`;
 
@@ -313,7 +313,7 @@ export class PhilharmonicTelegramBot {
         reply_markup: {
           keyboard: [
             [{ text: '🎫 Билеты' }, { text: '📞 Контакты' }],
-            [{ text: '🎵 Найти концерты' }, { text: '👤 Оператор' }],
+            [{ text: '🎵 Найти концерты' }, { text: '📋 Справочная информация' }],
             [{ text: '📍 Адрес' }, { text: '🕐 Время работы' }]
           ],
           resize_keyboard: true,
@@ -377,7 +377,7 @@ export class PhilharmonicTelegramBot {
         return;
       }
 
-      if (userText === '👤 Оператор') {
+      if (userText === '📋 Справочная информация') {
         await this.handleOperator(chatId);
         return;
       }
