@@ -499,11 +499,18 @@ export class PhilharmonicTelegramBot {
           lastResults: events
         });
         
-        // Если найдено много событий (>3) и запрос был общим, предлагаем уточнение
-        // Исключение: если пользователь просит показать все
-        if (events.length > 3 && this.isGeneralQuery(userText) && !this.isShowAllQuery(userText)) {
-          await this.sendRefinementSuggestion(chatId, events, userText);
-          return;
+        // Если запрос был общим и результатов мало/нет, предлагаем показать все события
+        if (this.isGeneralQuery(userText) && !this.isShowAllQuery(userText)) {
+          if (events.length > 3) {
+            // Много результатов - предлагаем уточнение
+            await this.sendRefinementSuggestion(chatId, events, userText);
+            return;
+          } else if (events.length === 0) {
+            // Нет результатов по общему запросу - предлагаем все события
+            const allEvents = await storage.getAllEvents();
+            await this.sendRefinementSuggestion(chatId, allEvents, 'все мероприятия');
+            return;
+          }
         }
         
         const botResponse = generateBotResponse(userText, events);
@@ -669,9 +676,10 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
 
   private isGeneralQuery(query: string): boolean {
     const generalQueries = [
-      'концерт', 'концерты', 'мероприятие', 'мероприятия', 'событие', 'события',
+      'концерт', 'концерты', 'концертах', 'концертов', 'мероприятие', 'мероприятия', 'событие', 'события',
       'да', 'хорошо', 'ок', 'покажи', 'покажите', 'найди', 'найдите',
-      'что есть', 'что будет', 'расскажи', 'расскажите'
+      'что есть', 'что будет', 'расскажи', 'расскажите', 'музыка', 'музыку',
+      'программа', 'программы', 'репертуар', 'афиша'
     ];
     
     const normalizedQuery = query.toLowerCase().trim();
