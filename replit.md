@@ -131,6 +131,8 @@ Changelog:
   - System now distinguishes between specific dates and month-wide searches
   - Implemented two-stage event card display: brief cards with "Details" button
   - Enhanced user experience with interactive event exploration
+  - Streamlined interface: combined contact/info buttons into single "Связаться с нами" 
+  - Added direct navigation links to Яндекс Карты and 2ГИС for concert hall location
 ```
 
 ## User Preferences
