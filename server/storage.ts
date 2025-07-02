@@ -181,6 +181,8 @@ export class MemStorage implements IStorage {
     timeOfDay?: 'day' | 'evening';
     audienceType?: 'kids' | 'family' | 'adult';
   }): Promise<Event[]> {
+    console.log('Search filters received:', filters);
+    console.log('Available events dates:', Array.from(this.events.values()).slice(0, 3).map(e => ({ title: e.title, date: e.date })));
     const allEvents = Array.from(this.events.values());
     const queryLower = query.toLowerCase();
     
