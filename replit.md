@@ -127,6 +127,8 @@ Changelog:
   - Enhanced search engine to support natural language temporal queries
   - Fixed Russian date parsing for Google Sheets format ("2 июля 2025")
   - Resolved mobile polling conflicts and completed smart query testing
+  - Added specific date recognition: "6 июля", "27 августа", "5-го июля"
+  - System now distinguishes between specific dates and month-wide searches
 ```
 
 ## User Preferences
