@@ -429,6 +429,12 @@ export class PhilharmonicTelegramBot {
         const events = await storage.searchEvents(parsedQuery.keywords.join(' '), parsedQuery.filters);
         console.log('Found events count:', events.length);
         
+        // Если найдено много событий (>3) и запрос был общим, предлагаем уточнение
+        if (events.length > 3 && this.isGeneralQuery(userText)) {
+          await this.sendRefinementSuggestion(chatId, events, userText);
+          return;
+        }
+        
         const botResponse = generateBotResponse(userText, events);
         console.log('Bot response generated:', botResponse);
 
@@ -531,6 +537,12 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
         return;
       }
 
+      // Если много событий, предлагаем уточнение
+      if (events.length > 3) {
+        await this.sendRefinementSuggestion(chatId, events, 'Пушкинская карта');
+        return;
+      }
+
       const responseText = `🎭 **Мероприятия по Пушкинской карте** (${events.length}):`;
       await this.bot.sendMessage(chatId, responseText, { parse_mode: 'Markdown' });
 
@@ -568,6 +580,84 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
       await this.bot.sendMessage(chatId, 
         'Произошла ошибка при загрузке детских мероприятий. Попробуйте позже или свяжитесь с оператором.');
     }
+  }
+
+  private isGeneralQuery(query: string): boolean {
+    const generalQueries = [
+      'концерт', 'концерты', 'мероприятие', 'мероприятия', 'событие', 'события',
+      'да', 'хорошо', 'ок', 'покажи', 'покажите', 'найди', 'найдите',
+      'что есть', 'что будет', 'расскажи', 'расскажите'
+    ];
+    
+    const normalizedQuery = query.toLowerCase().trim();
+    return generalQueries.some(general => 
+      normalizedQuery === general || 
+      normalizedQuery.includes(general)
+    );
+  }
+
+  private async sendRefinementSuggestion(chatId: number, events: Event[], originalQuery: string) {
+    // Анализируем доступные фильтры
+    const dates = [...new Set(events.map(e => e.date))].sort();
+    const venues = [...new Set(events.map(e => e.venue))].filter(v => v);
+    const genres = [...new Set(events.map(e => e.genre))].filter(g => g && g !== 'Концерт');
+    const artists = [...new Set(events.map(e => e.artist))].filter(a => a);
+
+    let message = `Найдено ${events.length} мероприятий по запросу "${originalQuery}".\n\n`;
+    message += '🔍 Уточните поиск:\n\n';
+
+    // Предлагаем даты (первые 4)
+    if (dates.length > 1) {
+      message += '📅 **По дате:**\n';
+      dates.slice(0, 4).forEach(date => {
+        message += `• ${date}\n`;
+      });
+      if (dates.length > 4) {
+        message += `• и ещё ${dates.length - 4} дат...\n`;
+      }
+      message += '\n';
+    }
+
+    // Предлагаем коллективы (первые 3)
+    if (artists.length > 1) {
+      message += '🎭 **По коллективу:**\n';
+      artists.slice(0, 3).forEach(artist => {
+        message += `• ${artist}\n`;
+      });
+      if (artists.length > 3) {
+        message += `• и ещё ${artists.length - 3} коллективов...\n`;
+      }
+      message += '\n';
+    }
+
+    // Предлагаем жанры (первые 3)
+    if (genres.length > 1) {
+      message += '🎵 **По жанру:**\n';
+      genres.slice(0, 3).forEach(genre => {
+        message += `• ${genre}\n`;
+      });
+      if (genres.length > 3) {
+        message += `• и ещё ${genres.length - 3} жанров...\n`;
+      }
+      message += '\n';
+    }
+
+    // Предлагаем места (первые 2)
+    if (venues.length > 1) {
+      message += '📍 **По месту:**\n';
+      venues.slice(0, 2).forEach(venue => {
+        message += `• ${venue}\n`;
+      });
+      if (venues.length > 2) {
+        message += `• и ещё ${venues.length - 2} мест...\n`;
+      }
+      message += '\n';
+    }
+
+    message += '💡 Напишите конкретную дату, название коллектива или жанр для уточнения поиска.\n';
+    message += 'Например: "5 июля", "Хоровая капелла", "Джаз"';
+
+    await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
   }
 }
 
