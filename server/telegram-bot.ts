@@ -311,17 +311,33 @@ export class PhilharmonicTelegramBot {
       }
 
       // Интеллектуальный поиск событий с парсингом запроса
-      const parsedQuery = parseSmartQuery(userText);
-      const events = await storage.searchEvents(parsedQuery.keywords.join(' '), parsedQuery.filters);
-      const botResponse = generateBotResponse(userText, events);
+      console.log('Starting smart query parsing for:', userText);
+      try {
+        const parsedQuery = parseSmartQuery(userText);
+        console.log('Parsed query result:', JSON.stringify(parsedQuery, null, 2));
+        
+        console.log('Searching events with keywords:', parsedQuery.keywords.join(' '), 'and filters:', parsedQuery.filters);
+        const events = await storage.searchEvents(parsedQuery.keywords.join(' '), parsedQuery.filters);
+        console.log('Found events count:', events.length);
+        
+        const botResponse = generateBotResponse(userText, events);
+        console.log('Bot response generated:', botResponse);
 
-      await this.bot.sendMessage(chatId, botResponse);
+        await this.bot.sendMessage(chatId, botResponse);
+        console.log('Bot response sent successfully');
 
-      // Отправка карточек событий
-      if (events.length > 0) {
-        for (const event of events) {
-          await this.sendEventCard(chatId, event);
+        // Отправка карточек событий
+        if (events.length > 0) {
+          console.log('Sending event cards...');
+          for (const event of events) {
+            await this.sendEventCard(chatId, event);
+          }
+          console.log('Event cards sent successfully');
         }
+      } catch (searchError) {
+        console.error('Error in search logic:', searchError);
+        console.error('Search error stack:', searchError.stack);
+        throw searchError;
       }
 
     } catch (error) {
