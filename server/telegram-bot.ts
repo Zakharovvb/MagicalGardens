@@ -430,7 +430,8 @@ export class PhilharmonicTelegramBot {
         console.log('Found events count:', events.length);
         
         // Если найдено много событий (>3) и запрос был общим, предлагаем уточнение
-        if (events.length > 3 && this.isGeneralQuery(userText)) {
+        // Исключение: если пользователь просит показать все
+        if (events.length > 3 && this.isGeneralQuery(userText) && !this.isShowAllQuery(userText)) {
           await this.sendRefinementSuggestion(chatId, events, userText);
           return;
         }
@@ -596,60 +597,76 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
     );
   }
 
+  private isShowAllQuery(query: string): boolean {
+    const showAllQueries = [
+      'все', 'всё', 'всех', 'всем', 'всего',
+      'покажи все', 'покажите все', 'покажи всё', 'покажите всё',
+      'показать все', 'показать всё', 'все мероприятия', 'все концерты',
+      'всё покажи', 'всё показать', 'хочу все', 'хочу всё',
+      'дай все', 'дайте все', 'выведи все', 'выведите все'
+    ];
+    
+    const normalizedQuery = query.toLowerCase().trim();
+    return showAllQueries.some(showAll => 
+      normalizedQuery === showAll || 
+      normalizedQuery.includes(showAll)
+    );
+  }
+
   private async sendRefinementSuggestion(chatId: number, events: Event[], originalQuery: string) {
     // Анализируем доступные фильтры
-    const dates = [...new Set(events.map(e => e.date))].sort();
-    const venues = [...new Set(events.map(e => e.venue))].filter(v => v);
-    const genres = [...new Set(events.map(e => e.genre))].filter(g => g && g !== 'Концерт');
-    const artists = [...new Set(events.map(e => e.artist))].filter(a => a);
+    const uniqueDates = events.map(e => e.date).filter((date, i, arr) => arr.indexOf(date) === i).sort();
+    const uniqueVenues = events.map(e => e.venue).filter((venue, i, arr) => venue && arr.indexOf(venue) === i);
+    const uniqueGenres = events.map(e => e.genre).filter((genre, i, arr) => genre && genre !== 'Концерт' && arr.indexOf(genre) === i);
+    const uniqueArtists = events.map(e => e.artist).filter((artist, i, arr) => artist && arr.indexOf(artist) === i);
 
     let message = `Найдено ${events.length} мероприятий по запросу "${originalQuery}".\n\n`;
     message += '🔍 Уточните поиск:\n\n';
 
     // Предлагаем даты (первые 4)
-    if (dates.length > 1) {
+    if (uniqueDates.length > 1) {
       message += '📅 **По дате:**\n';
-      dates.slice(0, 4).forEach(date => {
+      uniqueDates.slice(0, 4).forEach(date => {
         message += `• ${date}\n`;
       });
-      if (dates.length > 4) {
-        message += `• и ещё ${dates.length - 4} дат...\n`;
+      if (uniqueDates.length > 4) {
+        message += `• и ещё ${uniqueDates.length - 4} дат...\n`;
       }
       message += '\n';
     }
 
     // Предлагаем коллективы (первые 3)
-    if (artists.length > 1) {
+    if (uniqueArtists.length > 1) {
       message += '🎭 **По коллективу:**\n';
-      artists.slice(0, 3).forEach(artist => {
+      uniqueArtists.slice(0, 3).forEach(artist => {
         message += `• ${artist}\n`;
       });
-      if (artists.length > 3) {
-        message += `• и ещё ${artists.length - 3} коллективов...\n`;
+      if (uniqueArtists.length > 3) {
+        message += `• и ещё ${uniqueArtists.length - 3} коллективов...\n`;
       }
       message += '\n';
     }
 
     // Предлагаем жанры (первые 3)
-    if (genres.length > 1) {
+    if (uniqueGenres.length > 1) {
       message += '🎵 **По жанру:**\n';
-      genres.slice(0, 3).forEach(genre => {
+      uniqueGenres.slice(0, 3).forEach(genre => {
         message += `• ${genre}\n`;
       });
-      if (genres.length > 3) {
-        message += `• и ещё ${genres.length - 3} жанров...\n`;
+      if (uniqueGenres.length > 3) {
+        message += `• и ещё ${uniqueGenres.length - 3} жанров...\n`;
       }
       message += '\n';
     }
 
     // Предлагаем места (первые 2)
-    if (venues.length > 1) {
+    if (uniqueVenues.length > 1) {
       message += '📍 **По месту:**\n';
-      venues.slice(0, 2).forEach(venue => {
+      uniqueVenues.slice(0, 2).forEach(venue => {
         message += `• ${venue}\n`;
       });
-      if (venues.length > 2) {
-        message += `• и ещё ${venues.length - 2} мест...\n`;
+      if (uniqueVenues.length > 2) {
+        message += `• и ещё ${uniqueVenues.length - 2} мест...\n`;
       }
       message += '\n';
     }

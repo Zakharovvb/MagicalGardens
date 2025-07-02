@@ -145,6 +145,13 @@ Changelog:
   - Extended Google Sheets service to support multiple worksheets
   - Implemented dynamic data loading from different sheets based on user selection
   - Enhanced keyboard layout with 4 rows for better organization
+- July 02, 2025. Implemented smart filtering system with refinement suggestions
+  - Added intelligent query detection for general searches ("концерт", "да", "мероприятия")
+  - Bot now asks clarifying questions when >3 results found instead of overwhelming users
+  - Shows available dates, artists, genres, and venues for user selection
+  - Added "show all" detection ("все", "покажи все", "всё") to bypass filtering when requested
+  - Applied smart filtering to specialized category buttons (Pushkin Card, Children events)
+  - Enhanced user experience by preventing information overload while maintaining full access
 ```
 
 ## User Preferences
