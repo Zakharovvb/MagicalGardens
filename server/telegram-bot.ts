@@ -442,13 +442,18 @@ export class PhilharmonicTelegramBot {
   }
 
   private async handleContactsAndInfo(chatId: number) {
-    const combinedResponse = `${FAQ_RESPONSES.контакты}
+    const contactResponse = `📞 Контакты:
 
-${generateContactResponse("оператор")}`;
+Касса: +7 (4212) 31-63-68
+Администрация зала: +7 (4212) 32-59-19
+Отдел продаж: +7 (4212) 32-89-51
+
+Email: habfil@mail.ru
+Сайт: phildv.ru
+
+Или посетите кассу по адресу ул. Шевченко, 7`;
     
-    await this.bot.sendMessage(chatId, combinedResponse, {
-      parse_mode: 'Markdown'
-    });
+    await this.bot.sendMessage(chatId, contactResponse);
   }
 
   private async handleAddress(chatId: number) {
