@@ -129,6 +129,8 @@ Changelog:
   - Resolved mobile polling conflicts and completed smart query testing
   - Added specific date recognition: "6 июля", "27 августа", "5-го июля"
   - System now distinguishes between specific dates and month-wide searches
+  - Implemented two-stage event card display: brief cards with "Details" button
+  - Enhanced user experience with interactive event exploration
 ```
 
 ## User Preferences
