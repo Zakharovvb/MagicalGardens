@@ -24,7 +24,7 @@ function checkForFAQKeywords(query: string): string | null {
   }
   
   if (lowercaseQuery.includes('оператор') || lowercaseQuery.includes('человек') || lowercaseQuery.includes('администратор')) {
-    return generateContactResponse();
+    return generateContactResponse('оператор');
   }
   
   return null;
@@ -213,7 +213,9 @@ export class PhilharmonicTelegramBot {
   }
 
   private async handleOperator(chatId: number) {
-    await this.bot.sendMessage(chatId, generateContactResponse());
+    await this.bot.sendMessage(chatId, generateContactResponse("оператор"), {
+      parse_mode: 'Markdown'
+    });
   }
 
   private async handleAddress(chatId: number) {
