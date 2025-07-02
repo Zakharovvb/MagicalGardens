@@ -374,6 +374,8 @@ export class PhilharmonicTelegramBot {
     const chatId = msg.chat.id;
     const userText = msg.text || '';
 
+    console.log(`[handleTextMessage] Processing: "${userText}" from chat: ${chatId}`);
+
     try {
       // Обработка кнопок клавиатуры
       if (userText === '🎫 Билеты') {
