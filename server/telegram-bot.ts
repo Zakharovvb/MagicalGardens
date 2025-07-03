@@ -2,7 +2,10 @@ import TelegramBot from 'node-telegram-bot-api';
 import { storage } from './storage';
 import { FAQ_RESPONSES, generateContactResponse, findBestResponse } from './knowledge-base';
 import { googleSheetsService } from './google-sheets';
+import { voiceHandler } from './voice-handler';
 import type { Event } from '@shared/schema';
+import fs from 'fs';
+import https from 'https';
 
 // FAQ keywords detection
 function checkForFAQKeywords(query: string): string | null {
@@ -371,6 +374,18 @@ export class PhilharmonicTelegramBot {
       if (msg.text && !msg.text.startsWith('/')) {
         await this.handleTextMessage(msg);
       }
+    });
+
+    // Обработка голосовых сообщений
+    this.bot.on('voice', async (msg) => {
+      console.log('Received voice message from user:', msg.from?.username || msg.from?.id);
+      await this.handleVoiceMessage(msg);
+    });
+
+    // Обработка видео сообщений (кружки)
+    this.bot.on('video_note', async (msg) => {
+      console.log('Received video note from user:', msg.from?.username || msg.from?.id);
+      await this.handleVideoNoteMessage(msg);
     });
   }
 
@@ -897,6 +912,120 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
     }
     
     return expandedQuery;
+  }
+
+  // Методы для обработки голосовых сообщений
+  private async handleVoiceMessage(msg: TelegramBot.Message) {
+    const chatId = msg.chat.id;
+    
+    // Сохраняем ID пользователя
+    this.userIds.add(chatId);
+
+    try {
+      await this.bot.sendMessage(chatId, '🎤 Обрабатываю голосовое сообщение...');
+
+      if (!msg.voice) {
+        await this.bot.sendMessage(chatId, 'Ошибка: голосовое сообщение не найдено');
+        return;
+      }
+
+      // Получаем ссылку на файл
+      const fileLink = await this.bot.getFileLink(msg.voice.file_id);
+      console.log('Voice file link:', fileLink);
+
+      // Скачиваем аудио файл
+      const audioBuffer = await this.downloadFile(fileLink);
+      console.log('Downloaded voice message, size:', audioBuffer.length);
+
+      // Распознаем речь
+      const transcribedText = await voiceHandler.transcribeAudio(audioBuffer);
+      console.log('Transcribed text:', transcribedText);
+
+      if (!transcribedText.trim()) {
+        await this.bot.sendMessage(chatId, 'Не удалось распознать речь. Попробуйте говорить четче или напишите текстом.');
+        return;
+      }
+
+      // Отправляем результат распознавания
+      await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+
+      // Обрабатываем как обычное текстовое сообщение
+      const fakeTextMessage = { ...msg, text: transcribedText };
+      await this.handleTextMessage(fakeTextMessage as TelegramBot.Message);
+
+    } catch (error) {
+      console.error('Error processing voice message:', error);
+      await this.bot.sendMessage(chatId, 
+        'Произошла ошибка при обработке голосового сообщения. Попробуйте еще раз или напишите текстом.');
+    }
+  }
+
+  private async handleVideoNoteMessage(msg: TelegramBot.Message) {
+    const chatId = msg.chat.id;
+    
+    // Сохраняем ID пользователя
+    this.userIds.add(chatId);
+
+    try {
+      await this.bot.sendMessage(chatId, '🎥 Обрабатываю видео сообщение...');
+
+      if (!msg.video_note) {
+        await this.bot.sendMessage(chatId, 'Ошибка: видео сообщение не найдено');
+        return;
+      }
+
+      // Получаем ссылку на файл
+      const fileLink = await this.bot.getFileLink(msg.video_note.file_id);
+      console.log('Video note file link:', fileLink);
+
+      // Скачиваем видео файл
+      const videoBuffer = await this.downloadFile(fileLink);
+      console.log('Downloaded video note, size:', videoBuffer.length);
+
+      // Извлекаем аудио и распознаем речь
+      const transcribedText = await voiceHandler.transcribeAudio(videoBuffer);
+      console.log('Transcribed text from video:', transcribedText);
+
+      if (!transcribedText.trim()) {
+        await this.bot.sendMessage(chatId, 'Не удалось распознать речь из видео. Попробуйте говорить четче или напишите текстом.');
+        return;
+      }
+
+      // Отправляем результат распознавания
+      await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+
+      // Обрабатываем как обычное текстовое сообщение
+      const fakeTextMessage = { ...msg, text: transcribedText };
+      await this.handleTextMessage(fakeTextMessage as TelegramBot.Message);
+
+    } catch (error) {
+      console.error('Error processing video note:', error);
+      await this.bot.sendMessage(chatId, 
+        'Произошла ошибка при обработке видео сообщения. Попробуйте еще раз или напишите текстом.');
+    }
+  }
+
+  private async downloadFile(fileUrl: string): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      
+      https.get(fileUrl, (response) => {
+        response.on('data', (chunk) => {
+          chunks.push(chunk);
+        });
+        
+        response.on('end', () => {
+          const buffer = Buffer.concat(chunks);
+          resolve(buffer);
+        });
+        
+        response.on('error', (error) => {
+          reject(error);
+        });
+      }).on('error', (error) => {
+        reject(error);
+      });
+    });
   }
 
   // Админские методы
