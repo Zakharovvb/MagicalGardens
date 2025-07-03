@@ -219,6 +219,12 @@ Changelog:
   - Enhanced both text and voice message handling with context-aware routing
   - Improved user experience by showing relevant events instead of generic ticket purchase information
   - Composite queries bypass FAQ responses and proceed directly to intelligent event search
+- July 03, 2025. Removed ticket button and functionality completely from bot interface
+  - Deleted "🎫 Билеты" button from all keyboard layouts (main menu and restart dialog)
+  - Removed handleBillets function and all references to ticket-specific responses
+  - Streamlined interface to focus on event search and discovery rather than ticket purchasing
+  - All ticket-related queries now redirect to event search for better user experience
+  - Simplified bot workflow by removing redundant ticket information display
 ```
 
 ## User Preferences

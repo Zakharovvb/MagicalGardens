@@ -345,9 +345,9 @@ export class PhilharmonicTelegramBot {
       const options = {
         reply_markup: {
           keyboard: [
-            [{ text: '🎫 Билеты' }, { text: '📞 Связаться с нами' }],
-            [{ text: '🎵 Найти концерты' }, { text: '🕐 Время работы' }],
-            [{ text: '📍 Адрес' }, { text: '🔄 Начало' }],
+            [{ text: '🎵 Найти концерты' }, { text: '📞 Связаться с нами' }],
+            [{ text: '🕐 Время работы' }, { text: '📍 Адрес' }],
+            [{ text: '🔄 Начало' }],
             [{ text: '🎭 Пушкинская карта' }, { text: '👶 Для детей' }]
           ],
           resize_keyboard: true,
@@ -441,11 +441,6 @@ export class PhilharmonicTelegramBot {
 
     try {
       // Обработка кнопок клавиатуры
-      if (userText === '🎫 Билеты') {
-        await this.handleBillets(chatId);
-        return;
-      }
-
       if (userText === '📞 Связаться с нами') {
         await this.handleContactsAndInfo(chatId);
         return;
@@ -630,9 +625,7 @@ export class PhilharmonicTelegramBot {
     }
   }
 
-  private async handleBillets(chatId: number) {
-    await this.bot.sendMessage(chatId, FAQ_RESPONSES.билеты);
-  }
+
 
   private async handleContactsAndInfo(chatId: number) {
     const contactResponse = `Касса: +7 (4212) 31-63-68
@@ -885,9 +878,9 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
     const options = {
       reply_markup: {
         keyboard: [
-          [{ text: '🎫 Билеты' }, { text: '📞 Связаться с нами' }],
-          [{ text: '🎵 Найти концерты' }, { text: '🕐 Время работы' }],
-          [{ text: '📍 Адрес' }, { text: '🔄 Начало' }],
+          [{ text: '🎵 Найти концерты' }, { text: '📞 Связаться с нами' }],
+          [{ text: '🕐 Время работы' }, { text: '📍 Адрес' }],
+          [{ text: '🔄 Начало' }],
           [{ text: '🎭 Пушкинская карта' }, { text: '👶 Для детей' }]
         ],
         resize_keyboard: true,
@@ -1066,7 +1059,7 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
         return;
       }
       
-      // Проверяем билеты с приоритизацией составных запросов
+      // Проверяем составные запросы с билетами - передаем сразу в поиск
       const ticketKeywords = ['билеты', 'касса', 'продажа билетов', 'купить билеты', 'заказать билеты', 'стоимость билетов', 'цена билетов', 'цены', 'сколько стоит'];
       const timeKeywords = ['сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'утром', 'днем', 'вечером', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
       const placeKeywords = ['филармония', 'зал', 'сцена', 'концертный зал', 'где', 'место'];
@@ -1090,9 +1083,16 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
         await this.handleTextMessage(fakeTextMessage as TelegramBot.Message);
         return;
       } else if (hasTickets) {
-        console.log('Tickets detected in voice, redirecting to tickets');
+        console.log('Tickets detected in voice, redirecting to search');
         await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
-        await this.handleBillets(chatId);
+        // Передаем управление основному обработчику текста для поиска
+        const fakeTextMessage = {
+          chat: { id: chatId },
+          text: transcribedText,
+          message_id: msg.message_id || 0,
+          date: msg.date || Math.floor(Date.now() / 1000)
+        };
+        await this.handleTextMessage(fakeTextMessage as TelegramBot.Message);
         return;
       }
       
