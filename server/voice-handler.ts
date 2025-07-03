@@ -84,7 +84,16 @@ export class VoiceHandler {
       });
 
       console.log('Transcription result:', result);
-      return result.text || '';
+      
+      // Очищаем текст от знаков препинания и лишних пробелов
+      let cleanText = result.text || '';
+      cleanText = cleanText
+        .replace(/[.,!?;:()«»""''`~]/g, '') // Убираем знаки препинания
+        .replace(/\s+/g, ' ') // Заменяем множественные пробелы на одинарные
+        .trim(); // Убираем пробелы в начале и конце
+      
+      console.log('Cleaned transcription:', cleanText);
+      return cleanText;
 
     } catch (error) {
       console.error('Error transcribing audio:', error);
