@@ -876,6 +876,15 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
       'народники': 'русский оркестр',
       'оркестр русских народных инструментов': 'русский оркестр',
       
+      // Детские мероприятия
+      'детские мероприятия': 'для детей',
+      'детские концерты': 'для детей',
+      'детское': 'для детей',
+      'ребенок': 'для детей',
+      'малыши': 'для детей',
+      'дошкольники': 'для детей',
+      'школьники': 'для детей',
+      
       // Жанры и стили
       'рок': 'рок rock',
       'джаз': 'джаз jazz',
@@ -943,6 +952,19 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
 
       if (!transcribedText.trim()) {
         await this.bot.sendMessage(chatId, 'Не удалось распознать речь. Попробуйте говорить четче или напишите текстом.');
+        return;
+      }
+
+      // Специальная обработка для детских мероприятий
+      const childrenKeywords = ['детские', 'детям', 'детей', 'малыши', 'дошкольники', 'школьники', 'ребенок', 'детское', 'детские мероприятия', 'детские концерты'];
+      const hasChildrenKeyword = childrenKeywords.some(keyword => 
+        transcribedText.toLowerCase().includes(keyword)
+      );
+      
+      if (hasChildrenKeyword) {
+        console.log('Children event detected in voice, redirecting to children button');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        await this.handleChildrenEvents(chatId);
         return;
       }
 
