@@ -1027,11 +1027,28 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
       'дай все', 'дайте все', 'выведи все', 'выведите все'
     ];
     
+    // Общие запросы на показ концертов (без конкретики)
+    const generalShowQueries = [
+      'покажи концерты', 'покажите концерты', 'показать концерты',
+      'покажи мероприятия', 'покажите мероприятия', 'показать мероприятия',
+      'покажи программы', 'покажите программы', 'показать программы',
+      'концерты', 'мероприятия', 'программы', 'репертуар'
+    ];
+    
     const normalizedQuery = query.toLowerCase().trim();
-    return showAllQueries.some(showAll => 
+    
+    // Проверяем точные совпадения для общих запросов
+    const isGeneralShow = generalShowQueries.some(generalQuery => 
+      normalizedQuery === generalQuery
+    );
+    
+    // Проверяем запросы "показать все"
+    const isShowAll = showAllQueries.some(showAll => 
       normalizedQuery === showAll || 
       normalizedQuery.includes(showAll)
     );
+    
+    return isShowAll || isGeneralShow;
   }
 
   private async sendRefinementSuggestion(chatId: number, events: Event[], originalQuery: string) {

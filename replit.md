@@ -213,6 +213,12 @@ Changelog:
   - Added musical terminology (солист, дуэт, трио, квартет, ансамбль)
   - Fixed all TypeScript compilation errors and Set iteration issues
   - Enhanced search accuracy with genre-specific and context-aware synonyms
+- July 03, 2025. Fixed "show all" query processing and improved voice recognition
+  - Fixed checkForGoodbye function to prevent "покажи" from being recognized as "пока" (goodbye)
+  - Expanded isShowAllQuery to recognize general concert requests like "покажите концерты"
+  - Moved show all query check before polite responses to ensure proper event display
+  - Voice messages saying "покажите концерты" now correctly show all event cards
+  - Enhanced query processing priority: composite queries → show all → polite responses → FAQ → search
 - July 03, 2025. Implemented intelligent composite query prioritization for natural language searches
   - Added smart detection of composite queries containing both ticket keywords and search criteria
   - System now prioritizes event search over ticket information for queries like "хочу купить билеты на выходные"
