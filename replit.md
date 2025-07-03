@@ -204,6 +204,15 @@ Changelog:
   - Voice messages with children keywords now automatically redirect to "👶 Для детей" button
   - System successfully recognizes and processes Russian speech with high accuracy
   - All voice recognition logs both original and cleaned transcription for debugging
+- July 03, 2025. Comprehensive synonym expansion and search optimization
+  - Expanded synonym database with 100+ new entries covering orchestras, genres, and performers
+  - Added real performer names from Google Sheets data (Плотникова, Глория, Николаева, Русу)
+  - Enhanced orchestra recognition with full names and abbreviations (ОРНИ, ДВАСО, хоровая капелла)
+  - Added geographical and cultural synonyms (Дальний Восток, народная музыка, фольклор)
+  - Implemented compound phrase recognition for natural language queries
+  - Added musical terminology (солист, дуэт, трио, квартет, ансамбль)
+  - Fixed all TypeScript compilation errors and Set iteration issues
+  - Enhanced search accuracy with genre-specific and context-aware synonyms
 ```
 
 ## User Preferences
