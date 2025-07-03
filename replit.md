@@ -219,6 +219,12 @@ Changelog:
   - Moved show all query check before polite responses to ensure proper event display
   - Voice messages saying "покажите концерты" now correctly show all event cards
   - Enhanced query processing priority: composite queries → show all → polite responses → FAQ → search
+- July 03, 2025. Enhanced music genre recognition and updated repertoire information
+  - Added comprehensive synonyms for rock music: металлика, queen, битлз, гранж, хард рок, панк, альтернатива
+  - Added extensive jazz synonyms: блюз, свинг, бибоп, фьюжн, смут джаз, латин джаз, соул, фанк
+  - Updated genre list to reflect actual repertoire: рок-музыка, классическая музыка, кроссовер, камерная музыка
+  - Removed outdated genres (хоровая музыка, детские программы) that don't match current events
+  - Bot now recognizes 80+ music-related terms and synonyms for better search accuracy
 - July 03, 2025. Implemented intelligent composite query prioritization for natural language searches
   - Added smart detection of composite queries containing both ticket keywords and search criteria
   - System now prioritizes event search over ticket information for queries like "хочу купить билеты на выходные"
