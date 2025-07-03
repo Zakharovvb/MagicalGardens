@@ -50,71 +50,121 @@ function parseSmartQuery(query: string): {
   const keywords: string[] = [];
   const filters: any = {};
 
-  // Date parsing with current dates
-  const getCurrentDates = () => {
+
+
+  // Расширенная календарная логика
+  const getExtendedDates = () => {
     const now = new Date();
-    const today = new Date(now);
-    const tomorrow = new Date(now);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const formatDate = (date: Date) => {
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      return `${day}.${month}`;
+    };
     
-    const currentDay = now.getDay();
-    const saturday = new Date(now);
-    const sunday = new Date(now);
+    const result = {
+      today: formatDate(now),
+      tomorrow: formatDate(new Date(now.getTime() + 24 * 60 * 60 * 1000)),
+      dayAfterTomorrow: formatDate(new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000)),
+      weekdays: [] as string[],
+      weekend: [] as string[],
+      thisWeek: [] as string[],
+      nextWeek: [] as string[]
+    };
     
-    if (currentDay === 0) {
-      saturday.setDate(saturday.getDate() + 6);
-      sunday.setDate(sunday.getDate() + 7);
-    } else if (currentDay === 6) {
-      saturday.setDate(saturday.getDate());
-      sunday.setDate(sunday.getDate() + 1);
-    } else {
-      saturday.setDate(saturday.getDate() + (6 - currentDay));
-      sunday.setDate(sunday.getDate() + (7 - currentDay));
+    // Определяем все дни текущей недели
+    const currentDay = now.getDay(); // 0=воскресенье, 1=понедельник...
+    const startOfWeek = new Date(now);
+    // Корректировка для русского календаря (понедельник - первый день недели)
+    const mondayOffset = currentDay === 0 ? -6 : 1 - currentDay;
+    startOfWeek.setDate(now.getDate() + mondayOffset); // Понедельник текущей недели
+    
+    // Дни текущей недели
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(startOfWeek);
+      day.setDate(startOfWeek.getDate() + i);
+      const formatted = formatDate(day);
+      result.thisWeek.push(formatted);
+      
+      // Выходные (суббота=5, воскресенье=6 в нашей неделе пн-вс)
+      if (i === 5 || i === 6) {
+        result.weekend.push(formatted);
+      } else {
+        result.weekdays.push(formatted);
+      }
     }
     
-    const formatDate = (date: Date) => {
-      const day = String(date.getDate()).padStart(2, '0');
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      return `${day}.${month}`;
-    };
+    // Дни следующей недели
+    for (let i = 7; i < 14; i++) {
+      const day = new Date(startOfWeek);
+      day.setDate(startOfWeek.getDate() + i);
+      result.nextWeek.push(formatDate(day));
+    }
     
-    return {
-      today: formatDate(today),
-      tomorrow: formatDate(tomorrow),
-      saturday: formatDate(saturday),
-      sunday: formatDate(sunday)
-    };
+    // Определяем выходные дни текущей недели (суббота и воскресенье)
+    result.weekend = [result.thisWeek[5], result.thisWeek[6]]; // Суббота и воскресенье текущей недели
+    
+    return result;
   };
 
-  const dates = getCurrentDates();
+  const extendedDates = getExtendedDates();
   const matchedDates: string[] = [];
 
+  // Обработка основных временных запросов
   if (normalizedQuery.includes('сегодня')) {
-    matchedDates.push(dates.today);
-  }
-  if (normalizedQuery.includes('завтра') && !normalizedQuery.includes('послезавтра')) {
-    matchedDates.push(dates.tomorrow);
+    matchedDates.push(extendedDates.today);
   }
   
-  // Добавляем обработку "послезавтра"
+  if (normalizedQuery.includes('завтра') && !normalizedQuery.includes('послезавтра')) {
+    matchedDates.push(extendedDates.tomorrow);
+  }
+  
   if (normalizedQuery.includes('послезавтра')) {
-    const dayAfterTomorrow = new Date();
-    dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 2);
-    const formatDate = (date: Date) => {
-      const day = String(date.getDate()).padStart(2, '0');
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      return `${day}.${month}`;
-    };
-    matchedDates.push(formatDate(dayAfterTomorrow));
+    matchedDates.push(extendedDates.dayAfterTomorrow);
   }
-  if (normalizedQuery.includes('выходные') || normalizedQuery.includes('выходных')) {
-    matchedDates.push(dates.saturday, dates.sunday);
+  
+  // Выходные дни
+  if (normalizedQuery.includes('выходные') || normalizedQuery.includes('выходных') || 
+      normalizedQuery.includes('ближайшие выходные') || normalizedQuery.includes('ближайший выходной') ||
+      normalizedQuery.includes('выходной')) {
+    matchedDates.push(...extendedDates.weekend);
   }
-  if (normalizedQuery.includes('субботу') || normalizedQuery.includes('суббота')) {
-    matchedDates.push(dates.saturday);
+  
+  // Будни
+  if (normalizedQuery.includes('будни') || normalizedQuery.includes('будний') || 
+      normalizedQuery.includes('рабочие дни') || normalizedQuery.includes('рабочий день')) {
+    matchedDates.push(...extendedDates.weekdays);
   }
-  if (normalizedQuery.includes('воскресенье') || normalizedQuery.includes('воскресенья')) {
-    matchedDates.push(dates.sunday);
+  
+  // Конкретные дни недели
+  if (normalizedQuery.includes('понедельник') || normalizedQuery.includes('пн')) {
+    matchedDates.push(extendedDates.thisWeek[0]);
+  }
+  if (normalizedQuery.includes('вторник') || normalizedQuery.includes('вт')) {
+    matchedDates.push(extendedDates.thisWeek[1]);
+  }
+  if (normalizedQuery.includes('среда') || normalizedQuery.includes('среду') || normalizedQuery.includes('ср')) {
+    matchedDates.push(extendedDates.thisWeek[2]);
+  }
+  if (normalizedQuery.includes('четверг') || normalizedQuery.includes('чт')) {
+    matchedDates.push(extendedDates.thisWeek[3]);
+  }
+  if (normalizedQuery.includes('пятница') || normalizedQuery.includes('пятницу') || normalizedQuery.includes('пт')) {
+    matchedDates.push(extendedDates.thisWeek[4]);
+  }
+  if (normalizedQuery.includes('суббота') || normalizedQuery.includes('субботу') || normalizedQuery.includes('сб')) {
+    matchedDates.push(extendedDates.thisWeek[5]);
+  }
+  if (normalizedQuery.includes('воскресенье') || normalizedQuery.includes('воскресенья') || normalizedQuery.includes('вс')) {
+    matchedDates.push(extendedDates.thisWeek[6]);
+  }
+  
+  // Недельные периоды
+  if (normalizedQuery.includes('на этой неделе') || normalizedQuery.includes('текущая неделя')) {
+    matchedDates.push(...extendedDates.thisWeek);
+  }
+  
+  if (normalizedQuery.includes('на следующей неделе') || normalizedQuery.includes('следующая неделя')) {
+    matchedDates.push(...extendedDates.nextWeek);
   }
 
   if (matchedDates.length > 0) {
@@ -206,7 +256,7 @@ function parseSmartQuery(query: string): {
     if (normalizedQuery.includes(key)) {
       if (value === 'now') {
         // Для "сейчас" используем текущую дату
-        filters.date = dates.today;
+        filters.date = extendedDates.today;
       } else if (value === 'night') {
         filters.timeOfDay = 'evening'; // Ночные концерты обычно вечерние
       }
@@ -265,18 +315,37 @@ function parseSmartQuery(query: string): {
     keywords.push('спектакль', 'театр', 'драма');
   }
 
+  // Добавляем обработку праздников
+  const holidays = [
+    'новый год', 'рождество', '23 февраля', '8 марта', '1 мая', '9 мая',
+    'день россии', '4 ноября', 'день народного единства'
+  ];
+  
+  holidays.forEach(holiday => {
+    if (normalizedQuery.includes(holiday)) {
+      // Для праздников добавляем расширенный поиск по датам
+      keywords.push(holiday.split(' ')[0]); // Добавляем ключевое слово
+    }
+  });
+
   // Extract remaining keywords
   const excludeWords = [
-    'сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье',
+    'сегодня', 'завтра', 'послезавтра', 'выходные', 'выходной', 'выходных',
+    'понедельник', 'вторник', 'среда', 'среду', 'четверг', 'пятница', 'пятницу',
+    'суббота', 'субботу', 'воскресенье', 'воскресенья', 'будни', 'будний',
+    'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс',
     'днем', 'вечером', 'дневной', 'вечерний', 'утром', 'сейчас',
     'детям', 'детский', 'детские', 'концерт', 'билет', 'билеты',
     'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
     'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
-    'где', 'рядом', 'близко', 'ближайший', 'центр', 'центре',
+    'где', 'рядом', 'близко', 'ближайший', 'ближайшие', 'центр', 'центре',
     'улице', 'парк', 'парках', 'хабаровск', 'хабаровске',
     'бесплатн', 'бесплатные', 'куда', 'сходить', 'сколько',
     'афиша', 'спектакль', 'спектакли', 'театр', 'ночные',
-    'ночью', 'ночной', 'этой', 'неделе', 'какие', 'во'
+    'ночью', 'ночной', 'этой', 'неделе', 'какие', 'во',
+    'рабочие', 'рабочий', 'день', 'дни', 'текущая', 'следующая',
+    'новый', 'год', 'рождество', 'февраля', 'марта', 'мая',
+    'народного', 'единства', 'россии'
   ];
   
   const words = normalizedQuery.split(/\s+/);
