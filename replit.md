@@ -196,6 +196,14 @@ Changelog:
   - Added Telegram channel link: https://t.me/filarmoniya_khv
   - Applied consistent formatting across web interface and Telegram bot
   - Contact information now displays exactly as specified by administration
+- July 03, 2025. Enhanced voice recognition system for improved Russian language support
+  - Upgraded from whisper-tiny to whisper-small model for better Russian speech recognition
+  - Added automatic text cleanup to remove punctuation marks that interfere with search matching
+  - Implemented specialized handling for children's events in voice messages
+  - Added comprehensive synonyms for children-related keywords (детские, малыши, дошкольники, etc.)
+  - Voice messages with children keywords now automatically redirect to "👶 Для детей" button
+  - System successfully recognizes and processes Russian speech with high accuracy
+  - All voice recognition logs both original and cleaned transcription for debugging
 ```
 
 ## User Preferences
