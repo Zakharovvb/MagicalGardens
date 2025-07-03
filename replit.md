@@ -238,6 +238,8 @@ Changelog:
   - Added comprehensive exclusion of prepositions and articles (на, в, с, по, от, до, для, после, перед, через)
   - Fixed "концерты на выходные" to correctly find 2 events on weekend dates
   - Enhanced natural language processing for seamless voice and text temporal queries
+  - Successfully tested temporal queries: "послезавтра концерт", "симфонический оркестр после завтра"
+  - System now handles complex voice recognition with proper compound phrase processing
 ```
 
 ## User Preferences
