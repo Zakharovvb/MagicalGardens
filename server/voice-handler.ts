@@ -30,10 +30,10 @@ export class VoiceHandler {
     this.isInitializing = true;
     try {
       console.log('Initializing Whisper model...');
-      // Используем модель tiny для более стабильной работы
+      // Используем модель small для лучшего распознавания русского языка
       this.whisperPipeline = await pipeline(
         'automatic-speech-recognition',
-        'Xenova/whisper-tiny'
+        'Xenova/whisper-small'
       );
       console.log('Whisper model initialized successfully');
     } catch (error) {
@@ -76,9 +76,10 @@ export class VoiceHandler {
       const audioArray = new Float32Array(audioData.channelData[0]);
       console.log('Transcribing audio...');
       
-      // Передаем только Float32Array напрямую
+      // Передаем Float32Array с принудительным указанием русского языка
       const result = await this.whisperPipeline(audioArray, {
-        language: 'russian',
+        language: 'ru', // Короткий код языка
+        task: 'transcribe',
         return_timestamps: false
       });
 
