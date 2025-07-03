@@ -76,11 +76,8 @@ export class VoiceHandler {
       const audioArray = new Float32Array(audioData.channelData[0]);
       console.log('Transcribing audio...');
       
-      // Передаем подготовленные аудио данные
-      const result = await this.whisperPipeline({
-        raw: audioArray,
-        sampling_rate: audioData.sampleRate
-      }, {
+      // Передаем только Float32Array напрямую
+      const result = await this.whisperPipeline(audioArray, {
         language: 'russian',
         return_timestamps: false
       });
