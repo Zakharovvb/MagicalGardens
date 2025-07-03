@@ -490,12 +490,31 @@ export class PhilharmonicTelegramBot {
         return;
       }
 
-      // Проверка FAQ
-      const faqResponse = checkForFAQKeywords(userText);
-      if (faqResponse) {
-        console.log(`[DEBUG] FAQ response triggered for: "${userText}"`);
-        await this.bot.sendMessage(chatId, faqResponse);
-        return;
+      // Проверяем составные запросы с билетами - приоритизируем поиск вместо FAQ
+      const ticketKeywords = ['билеты', 'касса', 'купить билеты', 'заказать билеты', 'стоимость билетов', 'цена билетов', 'цены', 'сколько стоит'];
+      const timeKeywords = ['сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'утром', 'днем', 'вечером', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+      const placeKeywords = ['филармония', 'зал', 'сцена', 'концертный зал', 'где', 'место'];
+      const artistKeywords = ['орни', 'двасо', 'хор', 'капелла', 'оркестр', 'плотникова', 'глория', 'николаева', 'русу'];
+      
+      const hasTickets = ticketKeywords.some(keyword => userText.toLowerCase().includes(keyword));
+      const hasTimeOrPlace = timeKeywords.some(keyword => userText.toLowerCase().includes(keyword)) || 
+                            placeKeywords.some(keyword => userText.toLowerCase().includes(keyword)) ||
+                            artistKeywords.some(keyword => userText.toLowerCase().includes(keyword));
+      
+      let skipFAQ = false;
+      if (hasTickets && hasTimeOrPlace) {
+        console.log('Composite query detected in text: tickets + search criteria, prioritizing search over FAQ');
+        skipFAQ = true; // Пропускаем FAQ и переходим к поиску
+      }
+
+      // Проверка FAQ (только если не составной запрос)
+      if (!skipFAQ) {
+        const faqResponse = checkForFAQKeywords(userText);
+        if (faqResponse) {
+          console.log(`[DEBUG] FAQ response triggered for: "${userText}"`);
+          await this.bot.sendMessage(chatId, faqResponse);
+          return;
+        }
       }
 
       // Специальная обработка запросов "все" и "все концерты"
@@ -1151,9 +1170,22 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
         return;
       }
       
-      // Билеты
+      // Проверяем билеты с приоритизацией составных запросов
       const ticketKeywords = ['билеты', 'касса', 'продажа билетов', 'купить билеты', 'заказать билеты', 'стоимость билетов', 'цена билетов', 'цены', 'сколько стоит'];
-      if (ticketKeywords.some(keyword => lowerText.includes(keyword))) {
+      const timeKeywords = ['сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'утром', 'днем', 'вечером', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+      const placeKeywords = ['филармония', 'зал', 'сцена', 'концертный зал', 'где', 'место'];
+      const artistKeywords = ['орни', 'двасо', 'хор', 'капелла', 'оркестр', 'плотникова', 'глория', 'николаева', 'русу'];
+      
+      const hasTickets = ticketKeywords.some(keyword => lowerText.includes(keyword));
+      const hasTimeOrPlace = timeKeywords.some(keyword => lowerText.includes(keyword)) || 
+                            placeKeywords.some(keyword => lowerText.includes(keyword)) ||
+                            artistKeywords.some(keyword => lowerText.includes(keyword));
+      
+      if (hasTickets && hasTimeOrPlace) {
+        console.log('Composite query detected: tickets + search criteria, prioritizing search');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        // Продолжаем к поиску событий вместо перенаправления на билеты
+      } else if (hasTickets) {
         console.log('Tickets detected in voice, redirecting to tickets');
         await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
         await this.handleBillets(chatId);

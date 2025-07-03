@@ -213,6 +213,12 @@ Changelog:
   - Added musical terminology (солист, дуэт, трио, квартет, ансамбль)
   - Fixed all TypeScript compilation errors and Set iteration issues
   - Enhanced search accuracy with genre-specific and context-aware synonyms
+- July 03, 2025. Implemented intelligent composite query prioritization for natural language searches
+  - Added smart detection of composite queries containing both ticket keywords and search criteria
+  - System now prioritizes event search over ticket information for queries like "хочу купить билеты на выходные"
+  - Enhanced both text and voice message handling with context-aware routing
+  - Improved user experience by showing relevant events instead of generic ticket purchase information
+  - Composite queries bypass FAQ responses and proceed directly to intelligent event search
 ```
 
 ## User Preferences
