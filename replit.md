@@ -240,6 +240,12 @@ Changelog:
   - Enhanced natural language processing for seamless voice and text temporal queries
   - Successfully tested temporal queries: "послезавтра концерт", "симфонический оркестр после завтра"
   - System now handles complex voice recognition with proper compound phrase processing
+- July 03, 2025. Created complete local deployment package for USB/flash drive distribution
+  - Generated comprehensive installation scripts (install.sh for Linux/macOS, start.bat for Windows)
+  - Created detailed deployment documentation (LOCAL-DEPLOYMENT.md, БЫСТРЫЙ-СТАРТ.md, README-LOCAL.md)
+  - Prepared .env.example with all necessary configuration variables
+  - Included automated dependency installation and systemd service setup
+  - Package ready for offline distribution and self-contained deployment on any server
 ```
 
 ## User Preferences
