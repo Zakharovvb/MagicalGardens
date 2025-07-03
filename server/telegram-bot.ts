@@ -739,27 +739,7 @@ export class PhilharmonicTelegramBot {
         skipPolite = true;
       }
 
-      // Проверка на вежливые фразы (только если не составной запрос)
-      if (!skipPolite) {
-        const politeResponse = findBestResponse(userText);
-        if (politeResponse) {
-          console.log(`[DEBUG] Polite response triggered for: "${userText}"`);
-          await this.bot.sendMessage(chatId, politeResponse);
-          return;
-        }
-      }
-
-      // Проверка FAQ (только если не составной запрос)
-      if (!skipFAQ) {
-        const faqResponse = checkForFAQKeywords(userText);
-        if (faqResponse) {
-          console.log(`[DEBUG] FAQ response triggered for: "${userText}"`);
-          await this.bot.sendMessage(chatId, faqResponse);
-          return;
-        }
-      }
-
-      // Специальная обработка запросов "все" и "все концерты"
+      // Специальная обработка запросов "все" и "все концерты" - ПРИОРИТЕТ!
       if (this.isShowAllQuery(userText)) {
         console.log('Show all query detected:', userText);
         const userContext = this.userContexts.get(chatId);
@@ -804,6 +784,26 @@ export class PhilharmonicTelegramBot {
         }
         console.log('All event cards sent successfully');
         return;
+      }
+
+      // Проверка на вежливые фразы (только если не составной запрос)
+      if (!skipPolite) {
+        const politeResponse = findBestResponse(userText);
+        if (politeResponse) {
+          console.log(`[DEBUG] Polite response triggered for: "${userText}"`);
+          await this.bot.sendMessage(chatId, politeResponse);
+          return;
+        }
+      }
+
+      // Проверка FAQ (только если не составной запрос)
+      if (!skipFAQ) {
+        const faqResponse = checkForFAQKeywords(userText);
+        if (faqResponse) {
+          console.log(`[DEBUG] FAQ response triggered for: "${userText}"`);
+          await this.bot.sendMessage(chatId, faqResponse);
+          return;
+        }
       }
 
       // Интеллектуальный поиск событий с парсингом запроса

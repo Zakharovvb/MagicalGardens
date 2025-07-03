@@ -263,11 +263,18 @@ export function checkForThanks(query: string): string | null {
 export function checkForGoodbye(query: string): string | null {
   const queryLower = query.toLowerCase().trim();
   
-  const goodbyeWords = [
-    'пока', 'до свидания', 'прощай', 'увидимся', 'до встречи', 'bye', 'goodbye'
+  const goodbyePhrases = [
+    'до свидания', 'прощай', 'увидимся', 'до встречи', 'bye', 'goodbye'
   ];
   
-  const isGoodbye = goodbyeWords.some(word => queryLower.includes(word));
+  // Проверяем фразы
+  const hasGoodbyePhrase = goodbyePhrases.some(phrase => queryLower.includes(phrase));
+  
+  // Проверяем слово "пока" как отдельное слово, а не часть другого
+  const words = queryLower.split(/\s+/);
+  const hasPokaWord = words.includes('пока');
+  
+  const isGoodbye = hasGoodbyePhrase || hasPokaWord;
   
   if (isGoodbye) {
     const responses = FAQ_RESPONSES.вежливость as any;
