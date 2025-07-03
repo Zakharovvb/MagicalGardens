@@ -477,14 +477,6 @@ export class PhilharmonicTelegramBot {
         return;
       }
 
-      // Проверка на вежливые фразы (приветствия, благодарности, прощания)
-      const politeResponse = findBestResponse(userText);
-      if (politeResponse) {
-        console.log(`[DEBUG] Polite response triggered for: "${userText}"`);
-        await this.bot.sendMessage(chatId, politeResponse);
-        return;
-      }
-
       // Проверяем составные запросы с билетами - приоритизируем поиск вместо FAQ
       const ticketKeywords = ['билеты', 'касса', 'купить билеты', 'заказать билеты', 'стоимость билетов', 'цена билетов', 'цены', 'сколько стоит'];
       const timeKeywords = ['сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'утром', 'днем', 'вечером', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -497,9 +489,25 @@ export class PhilharmonicTelegramBot {
                             artistKeywords.some(keyword => userText.toLowerCase().includes(keyword));
       
       let skipFAQ = false;
+      let skipPolite = false;
       if (hasTickets && hasTimeOrPlace) {
-        console.log('Composite query detected in text: tickets + search criteria, prioritizing search over FAQ');
+        console.log('Composite query detected in text: tickets + search criteria, prioritizing search over FAQ and polite responses');
         skipFAQ = true; // Пропускаем FAQ и переходим к поиску
+        skipPolite = true; // Пропускаем вежливые ответы
+      } else if (hasTickets) {
+        console.log('Tickets query detected: redirecting to search');
+        skipFAQ = true; // Все запросы о билетах идут в поиск
+        skipPolite = true;
+      }
+
+      // Проверка на вежливые фразы (только если не составной запрос)
+      if (!skipPolite) {
+        const politeResponse = findBestResponse(userText);
+        if (politeResponse) {
+          console.log(`[DEBUG] Polite response triggered for: "${userText}"`);
+          await this.bot.sendMessage(chatId, politeResponse);
+          return;
+        }
       }
 
       // Проверка FAQ (только если не составной запрос)
