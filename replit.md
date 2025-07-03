@@ -225,6 +225,12 @@ Changelog:
   - Streamlined interface to focus on event search and discovery rather than ticket purchasing
   - All ticket-related queries now redirect to event search for better user experience
   - Simplified bot workflow by removing redundant ticket information display
+- July 03, 2025. Fixed composite query prioritization and symphony orchestra recognition
+  - Moved composite query detection before polite response processing for better search priority
+  - Fixed "билеты на выходные" to show event cards instead of contact information
+  - Enhanced symphony orchestra synonyms to match full name "ДАЛЬНЕВОСТОЧНЫЙ АКАДЕМИЧЕСКИЙ СИМФОНИЧЕСКИЙ ОРКЕСТР"
+  - All symphony orchestra variations now correctly find ДВАСО concerts in event descriptions
+  - Improved search accuracy by using complete orchestra names in synonym mapping
 ```
 
 ## User Preferences
