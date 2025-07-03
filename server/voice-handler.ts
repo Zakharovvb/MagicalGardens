@@ -3,6 +3,17 @@ import fs from 'fs';
 import path from 'path';
 import { promisify } from 'util';
 import ffmpeg from 'fluent-ffmpeg';
+import { decode } from 'wav-decoder';
+
+// Простое объявление типов для wav-decoder
+declare module 'wav-decoder' {
+  export function decode(buffer: Buffer): Promise<{
+    sampleRate: number;
+    numberOfChannels: number;
+    length: number;
+    channelData: Float32Array[];
+  }>;
+}
 
 const writeFile = promisify(fs.writeFile);
 const unlink = promisify(fs.unlink);
@@ -50,12 +61,26 @@ export class VoiceHandler {
       // Конвертируем OGA в WAV для Whisper
       await this.convertAudioToWav(tempOgaFile, tempWavFile);
       
-      // Читаем WAV файл
+      // Читаем WAV файл и декодируем
       const wavBuffer = await fs.promises.readFile(tempWavFile);
+      console.log('Decoding WAV file...');
+      
+      const audioData = await decode(wavBuffer);
+      console.log('Audio decoded:', { 
+        sampleRate: audioData.sampleRate, 
+        channels: audioData.numberOfChannels,
+        length: audioData.length 
+      });
+      
+      // Преобразуем в Float32Array для Whisper
+      const audioArray = new Float32Array(audioData.channelData[0]);
       console.log('Transcribing audio...');
       
-      // Передаем аудио данные в Whisper
-      const result = await this.whisperPipeline(tempWavFile, {
+      // Передаем подготовленные аудио данные
+      const result = await this.whisperPipeline({
+        raw: audioArray,
+        sampling_rate: audioData.sampleRate
+      }, {
         language: 'russian',
         return_timestamps: false
       });
