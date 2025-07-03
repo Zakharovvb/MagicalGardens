@@ -205,7 +205,7 @@ function parseSmartQuery(query: string): {
 function generateBotResponse(query: string, results: Event[]): string {
   if (results.length === 0) {
     // Специальная обработка для музыкальных жанров
-    const genreQueries = ['рок', 'роковая', 'джаз', 'джазовая', 'блюз', 'поп', 'популярная', 'электронная', 'танцевальная', 'дискотека'];
+    const genreQueries = ['рок', 'роковая', 'джаз', 'джазовая', 'блюз', 'поп', 'популярная', 'электронная', 'танцевальная', 'дискотека', 'классика', 'классическая', 'камерная', 'хоровая', 'вокальная', 'инструментальная'];
     const queryLower = query.toLowerCase();
     const isGenreQuery = genreQueries.some(genre => queryLower.includes(genre));
     
@@ -566,8 +566,12 @@ export class PhilharmonicTelegramBot {
           lastResults: events
         });
         
-        // Если запрос был общим и результатов мало/нет, предлагаем показать все события
-        if (this.isGeneralQuery(userText) && !this.isShowAllQuery(userText)) {
+        // Проверяем, является ли это специфическим жанровым запросом
+        const genreQueries = ['рок', 'роковая', 'джаз', 'джазовая', 'блюз', 'поп', 'популярная', 'электронная', 'танцевальная', 'дискотека', 'классика', 'классическая', 'камерная', 'хоровая', 'вокальная', 'инструментальная'];
+        const isSpecificGenreQuery = genreQueries.some(genre => userText.toLowerCase().includes(genre));
+
+        // Если запрос был общим (но не жанровым) и результатов мало/нет, предлагаем показать все события
+        if (this.isGeneralQuery(userText) && !this.isShowAllQuery(userText) && !isSpecificGenreQuery) {
           if (events.length > 3) {
             // Много результатов - предлагаем уточнение
             await this.sendRefinementSuggestion(chatId, events, userText);
