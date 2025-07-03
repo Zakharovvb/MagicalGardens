@@ -231,6 +231,13 @@ Changelog:
   - Enhanced symphony orchestra synonyms to match full name "ДАЛЬНЕВОСТОЧНЫЙ АКАДЕМИЧЕСКИЙ СИМФОНИЧЕСКИЙ ОРКЕСТР"
   - All symphony orchestra variations now correctly find ДВАСО concerts in event descriptions
   - Improved search accuracy by using complete orchestra names in synonym mapping
+- July 03, 2025. Enhanced temporal query processing with better phrase recognition
+  - Fixed calendar system to correctly calculate weekend dates (05.07|06.07) for current week
+  - Added all forms of "концерт" to excludeWords to prevent interference with temporal searches
+  - Implemented pre-processing to handle compound temporal phrases like "после завтра" → "послезавтра"
+  - Added comprehensive exclusion of prepositions and articles (на, в, с, по, от, до, для, после, перед, через)
+  - Fixed "концерты на выходные" to correctly find 2 events on weekend dates
+  - Enhanced natural language processing for seamless voice and text temporal queries
 ```
 
 ## User Preferences

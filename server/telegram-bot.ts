@@ -46,7 +46,14 @@ function parseSmartQuery(query: string): {
     audienceType?: 'kids' | 'family' | 'adult';
   };
 } {
-  const normalizedQuery = query.toLowerCase();
+  let normalizedQuery = query.toLowerCase();
+  
+  // Предварительная обработка для объединения составных слов
+  normalizedQuery = normalizedQuery.replace(/после\s+завтра/gi, 'послезавтра');
+  normalizedQuery = normalizedQuery.replace(/на\s+выходные/gi, 'выходные');
+  normalizedQuery = normalizedQuery.replace(/на\s+выходных/gi, 'выходные');
+  normalizedQuery = normalizedQuery.replace(/в\s+выходные/gi, 'выходные');
+  
   const keywords: string[] = [];
   const filters: any = {};
 
@@ -336,6 +343,7 @@ function parseSmartQuery(query: string): {
     'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс',
     'днем', 'вечером', 'дневной', 'вечерний', 'утром', 'сейчас',
     'детям', 'детский', 'детские', 'концерт', 'концерты', 'концерте', 'концертов', 'концертах',
+    'после', 'перед', 'через', 'на', 'в', 'с', 'по', 'от', 'до', 'для',
     'билет', 'билеты', 'билетов', 'мероприятие', 'мероприятия', 'мероприятий',
     'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
     'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
@@ -350,18 +358,14 @@ function parseSmartQuery(query: string): {
   ];
   
   const words = normalizedQuery.split(/\s+/);
-  console.log(`[DEBUG] Words from query "${normalizedQuery}":`, words);
   words.forEach(word => {
-    console.log(`[DEBUG] Checking word "${word}": length=${word.length}, excluded=${excludeWords.includes(word)}, isNumber=${word.match(/^\d+$/)}`);
     if (word.length > 2 && 
         !excludeWords.includes(word) &&
         !word.match(/^\d+$/)) {
-      console.log(`[DEBUG] Adding keyword: "${word}"`);
       keywords.push(word);
     }
   });
 
-  console.log(`[DEBUG] Final result: keywords=${JSON.stringify(keywords)}, filters=${JSON.stringify(filters)}`);
   return { keywords, filters };
 }
 
