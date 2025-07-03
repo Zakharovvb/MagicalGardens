@@ -335,7 +335,8 @@ function parseSmartQuery(query: string): {
     'суббота', 'субботу', 'воскресенье', 'воскресенья', 'будни', 'будний',
     'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс',
     'днем', 'вечером', 'дневной', 'вечерний', 'утром', 'сейчас',
-    'детям', 'детский', 'детские', 'концерт', 'билет', 'билеты',
+    'детям', 'детский', 'детские', 'концерт', 'концерты', 'концерте', 'концертов', 'концертах',
+    'билет', 'билеты', 'билетов', 'мероприятие', 'мероприятия', 'мероприятий',
     'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
     'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
     'где', 'рядом', 'близко', 'ближайший', 'ближайшие', 'центр', 'центре',
@@ -349,14 +350,18 @@ function parseSmartQuery(query: string): {
   ];
   
   const words = normalizedQuery.split(/\s+/);
+  console.log(`[DEBUG] Words from query "${normalizedQuery}":`, words);
   words.forEach(word => {
+    console.log(`[DEBUG] Checking word "${word}": length=${word.length}, excluded=${excludeWords.includes(word)}, isNumber=${word.match(/^\d+$/)}`);
     if (word.length > 2 && 
         !excludeWords.includes(word) &&
         !word.match(/^\d+$/)) {
+      console.log(`[DEBUG] Adding keyword: "${word}"`);
       keywords.push(word);
     }
   });
 
+  console.log(`[DEBUG] Final result: keywords=${JSON.stringify(keywords)}, filters=${JSON.stringify(filters)}`);
   return { keywords, filters };
 }
 
