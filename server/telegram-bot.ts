@@ -92,8 +92,20 @@ function parseSmartQuery(query: string): {
   if (normalizedQuery.includes('сегодня')) {
     matchedDates.push(dates.today);
   }
-  if (normalizedQuery.includes('завтра')) {
+  if (normalizedQuery.includes('завтра') && !normalizedQuery.includes('послезавтра')) {
     matchedDates.push(dates.tomorrow);
+  }
+  
+  // Добавляем обработку "послезавтра"
+  if (normalizedQuery.includes('послезавтра')) {
+    const dayAfterTomorrow = new Date();
+    dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 2);
+    const formatDate = (date: Date) => {
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      return `${day}.${month}`;
+    };
+    matchedDates.push(formatDate(dayAfterTomorrow));
   }
   if (normalizedQuery.includes('выходные') || normalizedQuery.includes('выходных')) {
     matchedDates.push(dates.saturday, dates.sunday);
@@ -201,10 +213,17 @@ function parseSmartQuery(query: string): {
     }
   });
 
-  // Обработка "на этой неделе"
-  if (normalizedQuery.includes('этой неделе') || normalizedQuery.includes('на неделе')) {
-    // Не устанавливаем строгий фильтр даты для недели
+  // Обработка широких временных запросов
+  if (normalizedQuery.includes('этой неделе') || normalizedQuery.includes('на неделе') || 
+      normalizedQuery.includes('ближайшую неделю') || normalizedQuery.includes('ближайшей неделе') ||
+      normalizedQuery.includes('ближайшие концерты') || normalizedQuery.includes('ближайшие мероприятия')) {
+    // Для широких запросов убираем все фильтры и ищем все события
+    keywords.length = 0; // Очищаем ключевые слова
     filters.date = undefined;
+    filters.genre = undefined;
+    filters.timeOfDay = undefined;
+    // Добавляем общий поисковый термин, который найдет все события
+    keywords.push('концерт');
   }
 
   // Обработка пространственных запросов
@@ -1054,6 +1073,7 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
       'народный оркестр': 'русский оркестр',
       'оркестр народных инструментов': 'русский оркестр',
       'народная музыка': 'русский оркестр',
+      'народные мелодии': 'русский оркестр',
       'фольклор': 'русский оркестр',
       'народные инструменты': 'русский оркестр',
       
@@ -1097,12 +1117,21 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
       }
     }
     
-    // Нечеткий поиск для частичных совпадений
+    // Нечеткий поиск для частичных совпадений (более строгий)
     for (const [variant, canonical] of Object.entries(collectiveVariants)) {
       const words = variant.split(' ');
-      if (words.length > 1 && words.some(word => word.length > 3 && lowerQuery.includes(word))) {
-        console.log(`Fuzzy collective match: "${variant}" -> "${canonical}" (matched word)`);
-        return canonical;
+      // Требуем совпадения минимум 2 слов для нечеткого поиска
+      // Исключаем общие слова как "музыка" из нечеткого поиска
+      const excludeWords = ['музыка', 'оркестр'];
+      const significantWords = words.filter(word => word.length > 3 && !excludeWords.includes(word));
+      
+      if (words.length > 1 && significantWords.length > 0) {
+        const matchedWords = significantWords.filter(word => lowerQuery.includes(word));
+        // Для нечеткого поиска требуем 2+ значимых слова или 50%+ совпадений
+        if (matchedWords.length >= 2 || (matchedWords.length / significantWords.length) >= 0.5) {
+          console.log(`Fuzzy collective match: "${variant}" -> "${canonical}" (matched words: ${matchedWords.join(', ')})`);
+          return canonical;
+        }
       }
     }
     
