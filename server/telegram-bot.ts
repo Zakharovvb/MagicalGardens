@@ -204,7 +204,7 @@ function parseSmartQuery(query: string): {
 // Generate bot response
 function generateBotResponse(query: string, results: Event[]): string {
   if (results.length === 0) {
-    return `По запросу "${query}" мероприятий не найдено. Попробуйте поискать по другим критериям или свяжитесь с нашим оператором для получения более подробной информации.`;
+    return `По запросу "${query}" мероприятий не найдено. Попробуйте написать или сказать другие критерии поиска, либо свяжитесь с нашим оператором для получения более подробной информации.`;
   }
   
   const count = results.length;
@@ -445,7 +445,7 @@ export class PhilharmonicTelegramBot {
 
       if (userText === '🎵 Найти концерты') {
         await this.bot.sendMessage(chatId, 
-          'Напишите что ищете: жанр музыки, название группы или дату концерта.\n\nНапример: "рок", "дискотека 90-х", "классическая музыка"');
+          'Напишите или скажите что ищете: жанр музыки, название группы или дату концерта.\n\nНапример: "рок", "дискотека 90-х", "классическая музыка"');
         return;
       }
 
@@ -811,7 +811,7 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
       message += '\n';
     }
 
-    message += '💡 Напишите конкретную дату, название коллектива или жанр для уточнения поиска.\n';
+    message += '💡 Напишите или скажите конкретную дату, название коллектива или жанр для уточнения поиска.\n';
     message += 'Например: "5 июля", "Хоровая капелла", "Джаз"';
 
     await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
@@ -1041,7 +1041,7 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
       console.log('Transcribed text:', transcribedText);
 
       if (!transcribedText.trim()) {
-        await this.bot.sendMessage(chatId, 'Не удалось распознать речь. Попробуйте говорить четче или напишите текстом.');
+        await this.bot.sendMessage(chatId, 'Не удалось распознать речь. Попробуйте говорить четче, скажите заново или напишите текстом.');
         return;
       }
 
@@ -1112,7 +1112,7 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
     } catch (error) {
       console.error('Error processing voice message:', error);
       await this.bot.sendMessage(chatId, 
-        'Произошла ошибка при обработке голосового сообщения. Попробуйте еще раз или напишите текстом.');
+        'Произошла ошибка при обработке голосового сообщения. Попробуйте еще раз, скажите заново или напишите текстом.');
     }
   }
 
@@ -1143,7 +1143,7 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
       console.log('Transcribed text from video:', transcribedText);
 
       if (!transcribedText.trim()) {
-        await this.bot.sendMessage(chatId, 'Не удалось распознать речь из видео. Попробуйте говорить четче или напишите текстом.');
+        await this.bot.sendMessage(chatId, 'Не удалось распознать речь из видео. Попробуйте говорить четче, скажите заново или напишите текстом.');
         return;
       }
 
@@ -1157,7 +1157,7 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
     } catch (error) {
       console.error('Error processing video note:', error);
       await this.bot.sendMessage(chatId, 
-        'Произошла ошибка при обработке видео сообщения. Попробуйте еще раз или напишите текстом.');
+        'Произошла ошибка при обработке видео сообщения. Попробуйте еще раз, скажите заново или напишите текстом.');
     }
   }
 
