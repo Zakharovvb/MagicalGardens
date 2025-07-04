@@ -3,8 +3,10 @@ export interface SearchFilters {
   venue?: string;
   priceMax?: number;
   date?: string;
-  timeOfDay?: 'day' | 'evening';
+  timeOfDay?: 'day' | 'evening' | 'morning';
   audienceType?: 'kids' | 'family' | 'adult';
+  priceRange?: string;
+  hall?: string;
 }
 
 // Функция для получения текущих дат
@@ -111,11 +113,11 @@ export function parseSearchQuery(query: string): {
   };
 
   // Parse time of day
-  if (normalizedQuery.includes('днем') || normalizedQuery.includes('дневной') || normalizedQuery.includes('утром')) {
+  if (normalizedQuery.includes('утром') || normalizedQuery.includes('утренний') || normalizedQuery.includes('утренние')) {
+    filters.timeOfDay = 'morning';
+  } else if (normalizedQuery.includes('днем') || normalizedQuery.includes('дневной') || normalizedQuery.includes('дневные')) {
     filters.timeOfDay = 'day';
-  }
-  
-  if (normalizedQuery.includes('вечером') || normalizedQuery.includes('вечерний')) {
+  } else if (normalizedQuery.includes('вечером') || normalizedQuery.includes('вечерний') || normalizedQuery.includes('вечерние')) {
     filters.timeOfDay = 'evening';
   }
 
@@ -141,6 +143,14 @@ export function parseSearchQuery(query: string): {
     filters.priceMax = parseInt(priceMatch[1]);
   }
 
+  // Parse hall/venue keywords
+  if (normalizedQuery.includes('большой зал') || normalizedQuery.includes('большом зале')) {
+    filters.hall = 'Большой зал';
+  } else if (normalizedQuery.includes('малый зал') || normalizedQuery.includes('малом зале') || 
+             normalizedQuery.includes('камерный зал') || normalizedQuery.includes('камерном зале')) {
+    filters.hall = 'Малый зал';
+  }
+
   // Check for genre matches
   Object.entries(genreMap).forEach(([key, value]) => {
     if (normalizedQuery.includes(key)) {
@@ -158,9 +168,11 @@ export function parseSearchQuery(query: string): {
   // Extract remaining keywords (исключаем временные и возрастные маркеры)
   const excludeWords = [
     'сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье',
-    'днем', 'вечером', 'дневной', 'вечерний', 'утром',
+    'днем', 'вечером', 'дневной', 'вечерний', 'утром', 'утренний', 'утренние', 'дневные', 'вечерние',
     'детям', 'детский', 'детские', 'семейный', 'семьей',
-    'концерт', 'билет', 'билеты', 'мероприятие', 'программа'
+    'концерт', 'билет', 'билеты', 'мероприятие', 'программа',
+    'большой', 'малый', 'камерный', 'зал', 'зале', 'большом', 'малом', 'камерном',
+    'до', 'рублей', 'руб'
   ];
   
   const words = normalizedQuery.split(/\s+/);

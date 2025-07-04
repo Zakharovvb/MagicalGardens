@@ -12,8 +12,9 @@ export interface IStorage {
     venue?: string;
     priceMax?: number;
     date?: string;
-    timeOfDay?: 'day' | 'evening';
+    timeOfDay?: 'day' | 'evening' | 'morning';
     audienceType?: 'kids' | 'family' | 'adult';
+    hall?: string;
   }): Promise<Event[]>;
   
   // Messages
@@ -178,8 +179,9 @@ export class MemStorage implements IStorage {
     venue?: string;
     priceMax?: number;
     date?: string;
-    timeOfDay?: 'day' | 'evening';
+    timeOfDay?: 'day' | 'evening' | 'morning';
     audienceType?: 'kids' | 'family' | 'adult';
+    hall?: string;
   }): Promise<Event[]> {
 
     const allEvents = Array.from(this.events.values());
@@ -254,8 +256,10 @@ export class MemStorage implements IStorage {
           return true;
         }
         
-        if (filters.timeOfDay === 'day') {
-          return eventTime >= 10 && eventTime < 17; // 10:00 - 16:59
+        if (filters.timeOfDay === 'morning') {
+          return eventTime >= 8 && eventTime < 12; // 08:00 - 11:59
+        } else if (filters.timeOfDay === 'day') {
+          return eventTime >= 12 && eventTime < 17; // 12:00 - 16:59
         } else if (filters.timeOfDay === 'evening') {
           return eventTime >= 17 && eventTime <= 23; // 17:00 - 23:00
         }
@@ -291,7 +295,11 @@ export class MemStorage implements IStorage {
       // Price filter (basic implementation)
       const matchesPrice = !filters?.priceMax || true; // Simplified for now
       
-      return matchesQuery && matchesGenre && matchesVenue && matchesDate && matchesTimeOfDay && matchesAudienceType && matchesPrice;
+      // Hall filter
+      const matchesHall = !filters?.hall || 
+        event.venue.toLowerCase().includes(filters.hall.toLowerCase());
+      
+      return matchesQuery && matchesGenre && matchesVenue && matchesDate && matchesTimeOfDay && matchesAudienceType && matchesPrice && matchesHall;
     });
   }
 

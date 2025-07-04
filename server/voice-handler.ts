@@ -4,6 +4,7 @@ import path from 'path';
 import { promisify } from 'util';
 import ffmpeg from 'fluent-ffmpeg';
 import { decode } from 'wav-decoder';
+import OpenAI from 'openai';
 
 // Простое объявление типов для wav-decoder
 declare module 'wav-decoder' {
@@ -21,6 +22,16 @@ const unlink = promisify(fs.unlink);
 export class VoiceHandler {
   private whisperPipeline: any = null;
   private isInitializing = false;
+  private openai?: OpenAI;
+
+  constructor() {
+    // Создаем OpenAI клиент только если ключ доступен
+    if (process.env.OPENAI_API_KEY) {
+      this.openai = new OpenAI({
+        apiKey: process.env.OPENAI_API_KEY,
+      });
+    }
+  }
 
   async initializeWhisper() {
     if (this.whisperPipeline || this.isInitializing) {
@@ -128,9 +139,29 @@ export class VoiceHandler {
   }
 
   async generateSpeech(text: string): Promise<Buffer> {
-    // Пока используем заглушку для генерации речи
-    // Позже можно добавить espeak-ng или другой TTS
-    throw new Error('Speech generation not implemented yet');
+    try {
+      if (!process.env.OPENAI_API_KEY || !this.openai) {
+        throw new Error('OpenAI API key not configured');
+      }
+
+      console.log('Generating speech for text:', text.substring(0, 100) + '...');
+      
+      const mp3 = await this.openai.audio.speech.create({
+        model: "tts-1",
+        voice: "nova", // Женский голос, хорошо подходит для русского языка
+        input: text.substring(0, 4096), // OpenAI ограничивает до 4096 символов
+        response_format: "mp3",
+        speed: 1.0
+      });
+
+      const buffer = Buffer.from(await mp3.arrayBuffer());
+      console.log('Speech generated successfully, size:', buffer.length);
+      return buffer;
+      
+    } catch (error) {
+      console.error('Error generating speech:', error);
+      throw new Error('Не удалось сгенерировать голосовой ответ');
+    }
   }
 }
 

@@ -42,8 +42,9 @@ function parseSmartQuery(query: string): {
     venue?: string;
     priceMax?: number;
     date?: string;
-    timeOfDay?: 'day' | 'evening';
+    timeOfDay?: 'day' | 'evening' | 'morning';
     audienceType?: 'kids' | 'family' | 'adult';
+    hall?: string;
   };
 } {
   let normalizedQuery = query.toLowerCase();
@@ -216,11 +217,29 @@ function parseSmartQuery(query: string): {
   }
 
   // Time of day
-  if (normalizedQuery.includes('днем') || normalizedQuery.includes('дневной') || normalizedQuery.includes('утром')) {
+  if (normalizedQuery.includes('утром') || normalizedQuery.includes('утренний') || normalizedQuery.includes('утренние')) {
+    filters.timeOfDay = 'morning';
+  } else if (normalizedQuery.includes('днем') || normalizedQuery.includes('дневной') || normalizedQuery.includes('дневные')) {
     filters.timeOfDay = 'day';
-  }
-  if (normalizedQuery.includes('вечером') || normalizedQuery.includes('вечерний')) {
+  } else if (normalizedQuery.includes('вечером') || normalizedQuery.includes('вечерний') || normalizedQuery.includes('вечерние')) {
     filters.timeOfDay = 'evening';
+  }
+  
+  // Hall/venue filters
+  if (normalizedQuery.includes('большой зал') || normalizedQuery.includes('большом зале')) {
+    filters.hall = 'Большой зал';
+  } else if (normalizedQuery.includes('малый зал') || normalizedQuery.includes('малом зале') || 
+             normalizedQuery.includes('камерный зал') || normalizedQuery.includes('камерном зале')) {
+    filters.hall = 'Малый зал';
+  }
+  
+  // Price filters
+  const priceMatch = normalizedQuery.match(/до\s*(\d+)/);
+  if (priceMatch) {
+    filters.priceMax = parseInt(priceMatch[1]);
+  }
+  if (normalizedQuery.includes('бесплатн') || normalizedQuery.includes('бесплатно')) {
+    filters.priceMax = 0;
   }
 
   // Audience type
@@ -341,7 +360,7 @@ function parseSmartQuery(query: string): {
     'понедельник', 'вторник', 'среда', 'среду', 'четверг', 'пятница', 'пятницу',
     'суббота', 'субботу', 'воскресенье', 'воскресенья', 'будни', 'будний',
     'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс',
-    'днем', 'вечером', 'дневной', 'вечерний', 'утром', 'сейчас',
+    'днем', 'вечером', 'дневной', 'вечерний', 'утром', 'утренний', 'утренние', 'дневные', 'вечерние', 'сейчас',
     'детям', 'детский', 'детские', 'концерт', 'концерты', 'концерте', 'концертов', 'концертах',
     'после', 'перед', 'через', 'на', 'в', 'с', 'по', 'от', 'до', 'для',
     'билет', 'билеты', 'билетов', 'мероприятие', 'мероприятия', 'мероприятий',
@@ -350,6 +369,7 @@ function parseSmartQuery(query: string): {
     'где', 'рядом', 'близко', 'ближайший', 'ближайшие', 'центр', 'центре',
     'улице', 'парк', 'парках', 'хабаровск', 'хабаровске',
     'бесплатн', 'бесплатные', 'куда', 'сходить', 'сколько',
+    'большой', 'малый', 'камерный', 'зал', 'зале', 'большом', 'малом', 'камерном', 'рублей', 'руб',
     'афиша', 'спектакль', 'спектакли', 'театр', 'ночные',
     'ночью', 'ночной', 'этой', 'неделе', 'какие', 'во',
     'рабочие', 'рабочий', 'день', 'дни', 'текущая', 'следующая',
@@ -849,8 +869,21 @@ export class PhilharmonicTelegramBot {
         const botResponse = generateBotResponse(userText, events);
         console.log('Bot response generated:', botResponse);
 
+        // Отправляем текстовый ответ
         await this.bot.sendMessage(chatId, botResponse);
         console.log('Bot response sent successfully');
+
+        // Пытаемся отправить голосовой ответ, если настроен OpenAI API
+        try {
+          if (process.env.OPENAI_API_KEY) {
+            const shortText = botResponse.length > 500 ? botResponse.substring(0, 500) + '...' : botResponse;
+            const audioBuffer = await voiceHandler.generateSpeech(shortText);
+            await this.bot.sendVoice(chatId, audioBuffer, { caption: '🎵 Голосовой ответ' });
+            console.log('Voice response sent successfully');
+          }
+        } catch (voiceError) {
+          console.error('Failed to send voice response:', voiceError);
+        }
 
         // Отправка карточек событий
         if (events.length > 0) {
@@ -1690,6 +1723,8 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
     await this.bot.sendMessage(adminChatId, 
       `✅ Уведомление отправлено!\n\n📊 Отправлено: ${successCount}/${userCount}`);
   }
+
+
 }
 
 export const telegramBot = new PhilharmonicTelegramBot();
