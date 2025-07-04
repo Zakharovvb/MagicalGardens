@@ -1,0 +1,64 @@
+API преобразования текста в речь в облаке 
+Ссылка
+Эта информация оказалась полезной?
+
+API преобразования текста в речь в облаке
+
+закладка_граница
+Синтезирует естественно звучащую речь, применяя мощные модели нейронных сетей.
+
+Служба: texttospeech.googleapis.com
+Для вызова этой службы мы рекомендуем использовать клиентские библиотеки, предоставляемые Google . Если вашему приложению необходимо использовать собственные библиотеки для вызова этой службы, используйте следующую информацию при выполнении запросов API.
+
+Документ открытия
+Discovery Document — это машиночитаемая спецификация для описания и использования REST API. Она используется для создания клиентских библиотек, плагинов IDE и других инструментов, которые взаимодействуют с Google API. Одна служба может предоставлять несколько discovery-документов. Эта служба предоставляет следующие discovery-документы:
+
+https://texttospeech.googleapis.com/$discovery/rest?version=v1
+https://texttospeech.googleapis.com/$discovery/rest?version=v1beta1
+Конечная точка обслуживания
+Конечная точка службы — это базовый URL, который указывает сетевой адрес службы API. Одна служба может иметь несколько конечных точек службы. Эта служба имеет следующую конечную точку службы, и все URI ниже относятся к этой конечной точке службы:
+
+https://texttospeech.googleapis.com
+Ресурс REST: v1beta1.projects.locations
+Методы
+synthesizeLongAudio	POST /v1beta1/{parent=projects/*/locations/*}:synthesizeLongAudio
+Асинхронно синтезирует длинный текст.
+Ресурс REST: v1beta1.projects.locations.operations
+Методы
+get	GET /v1beta1/{name=projects/*/locations/*/operations/*}
+Получает последнее состояние длительной операции.
+list	GET /v1beta1/{name=projects/*/locations/*}/operations
+Перечисляет операции, соответствующие указанному фильтру в запросе.
+Ресурс REST: v1beta1.text
+Методы
+synthesize	POST /v1beta1/text:synthesize
+Синхронно синтезирует речь: получает результаты после обработки всего введенного текста.
+Ресурс REST: v1beta1.voices
+Методы
+list	GET /v1beta1/voices
+Возвращает список голосов, поддерживаемых для синтеза.
+Ресурс REST: v1.operations
+Методы
+cancel	POST /v1/{name=operations/**}:cancel
+Запускает асинхронную отмену длительной операции.
+delete	DELETE /v1/{name=operations/**}
+Удаляет длительную операцию.
+Ресурс REST: v1.projects.locations
+Методы
+synthesizeLongAudio	POST /v1/{parent=projects/*/locations/*}:synthesizeLongAudio
+Асинхронно синтезирует длинный текст.
+Ресурс REST: v1.projects.locations.operations
+Методы
+get	GET /v1/{name=projects/*/locations/*/operations/*}
+Получает последнее состояние длительной операции.
+list	GET /v1/{name=projects/*/locations/*}/operations
+Перечисляет операции, соответствующие указанному фильтру в запросе.
+Ресурс REST: v1.text
+Методы
+synthesize	POST /v1/text:synthesize
+Синхронно синтезирует речь: получает результаты после обработки всего введенного текста.
+Ресурс REST: v1.voices
+Методы
+list	GET /v1/voices
+Возвращает список голосов, поддерживаемых для синтеза.
+Эта информация оказалась полезной?
