@@ -222,8 +222,8 @@ Changelog:
 - July 03, 2025. Enhanced music genre recognition and updated repertoire information
   - Added comprehensive synonyms for rock music: металлика, queen, битлз, гранж, хард рок, панк, альтернатива
   - Added extensive jazz synonyms: блюз, свинг, бибоп, фьюжн, смут джаз, латин джаз, соул, фанк
-  - Updated genre list to reflect actual repertoire: рок-музыка, классическая музыка, кроссовер, камерная музыка
-  - Removed outdated genres (хоровая музыка, детские программы) that don't match current events
+  - Updated genre list as separate categories: рок-музыка, классическая музыка, кроссовер, камерная музыка, детские программы, пушкинская карта
+  - Removed confusing parenthetical explanations to make categories clear and distinct
   - Bot now recognizes 80+ music-related terms and synonyms for better search accuracy
 - July 03, 2025. Implemented intelligent composite query prioritization for natural language searches
   - Added smart detection of composite queries containing both ticket keywords and search criteria
