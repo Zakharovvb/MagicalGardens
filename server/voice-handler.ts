@@ -5,6 +5,7 @@ import { promisify } from 'util';
 import ffmpeg from 'fluent-ffmpeg';
 import { decode } from 'wav-decoder';
 import OpenAI from 'openai';
+import { TextToSpeechClient } from '@google-cloud/text-to-speech';
 
 // Простое объявление типов для wav-decoder
 declare module 'wav-decoder' {
@@ -23,6 +24,7 @@ export class VoiceHandler {
   private whisperPipeline: any = null;
   private isInitializing = false;
   private openai?: OpenAI;
+  private googleTTS?: TextToSpeechClient;
 
   constructor() {
     // Создаем OpenAI клиент только если ключ доступен
@@ -30,6 +32,14 @@ export class VoiceHandler {
       this.openai = new OpenAI({
         apiKey: process.env.OPENAI_API_KEY,
       });
+    }
+    
+    // Создаем Google TTS клиент - он работает с переменными окружения или ADC
+    try {
+      this.googleTTS = new TextToSpeechClient();
+      console.log('Google TTS client initialized successfully');
+    } catch (error) {
+      console.log('Google TTS client initialization failed:', (error as Error).message);
     }
   }
 
@@ -140,13 +150,59 @@ export class VoiceHandler {
 
   async generateSpeech(text: string): Promise<Buffer> {
     try {
-      if (!process.env.OPENAI_API_KEY || !this.openai) {
-        throw new Error('OpenAI API key not configured');
+      // Попробуем сначала Google TTS, потом OpenAI
+      if (this.googleTTS) {
+        return await this.generateSpeechWithGoogle(text);
+      } else if (this.openai) {
+        return await this.generateSpeechWithOpenAI(text);
+      } else {
+        throw new Error('No TTS service available - configure Google Cloud credentials or OpenAI API key');
+      }
+    } catch (error) {
+      console.error('Speech generation failed:', error);
+      throw error;
+    }
+  }
+
+  private async generateSpeechWithGoogle(text: string): Promise<Buffer> {
+    try {
+      console.log('Generating speech with Google TTS for text:', text.substring(0, 100) + '...');
+      
+      const request = {
+        input: { text: text.substring(0, 5000) }, // Google TTS поддерживает больше символов
+        voice: { 
+          languageCode: 'ru-RU',
+          name: 'ru-RU-Wavenet-A', // Высококачественный женский голос
+          ssmlGender: 'FEMALE' as const
+        },
+        audioConfig: { 
+          audioEncoding: 'OGG_OPUS' as const,
+          speakingRate: 1.0,
+          pitch: 0.0
+        },
+      };
+
+      const [response] = await this.googleTTS!.synthesizeSpeech(request);
+      
+      if (!response.audioContent) {
+        throw new Error('No audio content received from Google TTS');
       }
 
-      console.log('Generating speech for text:', text.substring(0, 100) + '...');
+      const audioBuffer = Buffer.from(response.audioContent as Uint8Array);
+      console.log('Google TTS speech generated successfully, size:', audioBuffer.length);
+      return audioBuffer;
       
-      const mp3 = await this.openai.audio.speech.create({
+    } catch (error) {
+      console.error('Google TTS generation failed:', error);
+      throw error;
+    }
+  }
+
+  private async generateSpeechWithOpenAI(text: string): Promise<Buffer> {
+    try {
+      console.log('Generating speech with OpenAI for text:', text.substring(0, 100) + '...');
+      
+      const mp3 = await this.openai!.audio.speech.create({
         model: "tts-1",
         voice: "nova", // Женский голос, хорошо подходит для русского языка
         input: text.substring(0, 4096), // OpenAI ограничивает до 4096 символов
@@ -155,12 +211,12 @@ export class VoiceHandler {
       });
 
       const buffer = Buffer.from(await mp3.arrayBuffer());
-      console.log('Speech generated successfully, size:', buffer.length);
+      console.log('OpenAI speech generated successfully, size:', buffer.length);
       return buffer;
       
     } catch (error) {
-      console.error('Error generating speech:', error);
-      throw new Error('Не удалось сгенерировать голосовой ответ');
+      console.error('OpenAI speech generation failed:', error);
+      throw error;
     }
   }
 }

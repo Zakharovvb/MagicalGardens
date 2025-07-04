@@ -267,6 +267,13 @@ Changelog:
   - Enhanced search parsing with advanced temporal and spatial understanding
   - System successfully handles queries like "вечерние концерты", "концерты в большом зале", "утренние мероприятия"
   - Voice message recognition continues to work perfectly with improved Russian language processing
+- July 04, 2025. Added Google Text-to-Speech support as primary voice response system
+  - Integrated Google Cloud Text-to-Speech API with high-quality Russian Wavenet voices
+  - System now prefers Google TTS (free 1M chars/month) over OpenAI for voice responses
+  - Created comprehensive setup documentation (GOOGLE-TTS-SETUP.md) with authentication guide
+  - Implemented automatic fallback: Google TTS → OpenAI → text-only if neither available
+  - Voice responses use ru-RU-Wavenet-A female voice with OGG_OPUS format optimized for Telegram
+  - System gracefully handles authentication failures and continues text-based operation
 ```
 
 ## User Preferences

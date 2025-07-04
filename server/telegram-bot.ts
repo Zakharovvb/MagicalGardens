@@ -873,16 +873,14 @@ export class PhilharmonicTelegramBot {
         await this.bot.sendMessage(chatId, botResponse);
         console.log('Bot response sent successfully');
 
-        // Пытаемся отправить голосовой ответ, если настроен OpenAI API
+        // Пытаемся отправить голосовой ответ (Google TTS или OpenAI)
         try {
-          if (process.env.OPENAI_API_KEY) {
-            const shortText = botResponse.length > 500 ? botResponse.substring(0, 500) + '...' : botResponse;
-            const audioBuffer = await voiceHandler.generateSpeech(shortText);
-            await this.bot.sendVoice(chatId, audioBuffer, { caption: '🎵 Голосовой ответ' });
-            console.log('Voice response sent successfully');
-          }
+          const shortText = botResponse.length > 500 ? botResponse.substring(0, 500) + '...' : botResponse;
+          const audioBuffer = await voiceHandler.generateSpeech(shortText);
+          await this.bot.sendVoice(chatId, audioBuffer, { caption: '🎵 Голосовой ответ' });
+          console.log('Voice response sent successfully');
         } catch (voiceError) {
-          console.error('Failed to send voice response:', voiceError);
+          console.log('Voice response not available:', (voiceError as Error).message);
         }
 
         // Отправка карточек событий
