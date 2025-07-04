@@ -873,15 +873,15 @@ export class PhilharmonicTelegramBot {
         await this.bot.sendMessage(chatId, botResponse);
         console.log('Bot response sent successfully');
 
-        // Пытаемся отправить голосовой ответ (Google TTS или OpenAI)
-        try {
-          const shortText = botResponse.length > 500 ? botResponse.substring(0, 500) + '...' : botResponse;
-          const audioBuffer = await voiceHandler.generateSpeech(shortText);
-          await this.bot.sendVoice(chatId, audioBuffer, { caption: '🎵 Голосовой ответ' });
-          console.log('Voice response sent successfully');
-        } catch (voiceError) {
-          console.log('Voice response not available:', (voiceError as Error).message);
-        }
+        // Голосовые ответы временно отключены
+        // try {
+        //   const shortText = botResponse.length > 500 ? botResponse.substring(0, 500) + '...' : botResponse;
+        //   const audioBuffer = await voiceHandler.generateSpeech(shortText);
+        //   await this.bot.sendVoice(chatId, audioBuffer, { caption: '🎵 Голосовой ответ' });
+        //   console.log('Voice response sent successfully');
+        // } catch (voiceError) {
+        //   console.log('Voice response not available:', (voiceError as Error).message);
+        // }
 
         // Отправка карточек событий
         if (events.length > 0) {
