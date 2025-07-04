@@ -260,6 +260,13 @@ Changelog:
   - Prepared .env.example with all necessary configuration variables
   - Included automated dependency installation and systemd service setup
   - Package ready for offline distribution and self-contained deployment on any server
+- July 04, 2025. Implemented advanced search filters and optional voice responses
+  - Added comprehensive search filters: time of day (morning/day/evening), venue (big/small hall), price range
+  - Implemented text-to-speech voice responses through OpenAI API integration
+  - Made OpenAI features optional - bot works fully without API key, voice responses are additional enhancement
+  - Enhanced search parsing with advanced temporal and spatial understanding
+  - System successfully handles queries like "вечерние концерты", "концерты в большом зале", "утренние мероприятия"
+  - Voice message recognition continues to work perfectly with improved Russian language processing
 ```
 
 ## User Preferences
