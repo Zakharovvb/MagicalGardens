@@ -503,13 +503,20 @@ interface UserContext {
 const ADMIN_IDS = [459915410, 5792078184]; // Замените на ваши реальные ID
 
 export class PhilharmonicTelegramBot {
-  private bot: TelegramBot;
+  private bot: TelegramBot | null = null;
   private isPolling = false;
   private userContexts: Map<number, UserContext> = new Map();
   private userIds: Set<number> = new Set(); // Хранение ID всех пользователей
 
   constructor() {
     console.log('Initializing Telegram bot...');
+    
+    // Проверка на отключение локального бота
+    if (process.env.DISABLE_LOCAL_BOT === 'true') {
+      console.log('Local bot disabled via DISABLE_LOCAL_BOT environment variable');
+      return;
+    }
+    
     this.bot = new TelegramBot(TELEGRAM_TOKEN, { 
       polling: false  // Отключаем автополling
     });
