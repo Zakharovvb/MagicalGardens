@@ -274,6 +274,12 @@ Changelog:
   - Implemented automatic fallback: Google TTS → OpenAI → text-only if neither available
   - Voice responses use ru-RU-Wavenet-A female voice with OGG_OPUS format optimized for Telegram
   - System gracefully handles authentication failures and continues text-based operation
+- July 04, 2025. Integrated ttsMP3.com as primary free TTS service
+  - Added completely free text-to-speech through ttsMP3.com (AWS Polly backend)
+  - Implements automatic service priority: ttsMP3 (free) → Google TTS → OpenAI → text-only
+  - Uses high-quality "Tatyana" Russian female voice with 3000 character limit per request
+  - No registration or API keys required - works immediately out of the box
+  - Bot now provides voice responses on every message without any configuration needed
 ```
 
 ## User Preferences

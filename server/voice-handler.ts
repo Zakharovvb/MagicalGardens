@@ -6,6 +6,7 @@ import ffmpeg from 'fluent-ffmpeg';
 import { decode } from 'wav-decoder';
 import OpenAI from 'openai';
 import { TextToSpeechClient } from '@google-cloud/text-to-speech';
+import fetch from 'node-fetch';
 
 // Простое объявление типов для wav-decoder
 declare module 'wav-decoder' {
@@ -150,16 +151,68 @@ export class VoiceHandler {
 
   async generateSpeech(text: string): Promise<Buffer> {
     try {
-      // Попробуем сначала Google TTS, потом OpenAI
-      if (this.googleTTS) {
-        return await this.generateSpeechWithGoogle(text);
-      } else if (this.openai) {
-        return await this.generateSpeechWithOpenAI(text);
-      } else {
-        throw new Error('No TTS service available - configure Google Cloud credentials or OpenAI API key');
+      // Пробуем в порядке: ttsMP3 (бесплатно) → Google TTS → OpenAI
+      try {
+        return await this.generateSpeechWithTTSMP3(text);
+      } catch (ttsmp3Error) {
+        console.log('ttsMP3 failed, trying Google TTS:', (ttsmp3Error as Error).message);
+        
+        if (this.googleTTS) {
+          return await this.generateSpeechWithGoogle(text);
+        } else if (this.openai) {
+          return await this.generateSpeechWithOpenAI(text);
+        } else {
+          throw new Error('No TTS service available');
+        }
       }
     } catch (error) {
       console.error('Speech generation failed:', error);
+      throw error;
+    }
+  }
+
+  private async generateSpeechWithTTSMP3(text: string): Promise<Buffer> {
+    try {
+      console.log('Generating speech with ttsMP3 for text:', text.substring(0, 100) + '...');
+      
+      // Ограничиваем текст до 3000 символов (лимит ttsMP3)
+      const limitedText = text.substring(0, 3000);
+      
+      // Формируем запрос к ttsMP3 API
+      const response = await fetch('https://ttsmp3.com/makemp3.php', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          msg: limitedText,
+          lang: 'Tatyana', // Женский русский голос
+          source: 'ttsmp3'
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`ttsMP3 API error: ${response.status}`);
+      }
+
+      const result = await response.json() as any;
+      
+      if (result.Error !== 0 || !result.success || !result.URL) {
+        throw new Error(`ttsMP3 generation failed: ${JSON.stringify(result)}`);
+      }
+
+      // Скачиваем сгенерированный MP3 файл
+      const audioResponse = await fetch(result.URL);
+      if (!audioResponse.ok) {
+        throw new Error(`Failed to download MP3: ${audioResponse.status}`);
+      }
+
+      const audioBuffer = Buffer.from(await audioResponse.arrayBuffer());
+      console.log('ttsMP3 speech generated successfully, size:', audioBuffer.length);
+      return audioBuffer;
+      
+    } catch (error) {
+      console.error('ttsMP3 generation failed:', error);
       throw error;
     }
   }
