@@ -31,15 +31,19 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
       id: "welcome",
-      content: `Добро пожаловать в Хабаровскую краевую филармонию! 
+      content: `🏛️ Хабаровская краевая филармония
 
-Я помогу вам:
-• Найти интересные мероприятия
-• Узнать контакты и адреса
-• Получить информацию о билетах
-• Связаться с оператором
+Добро пожаловать в мир высокого искусства!
 
-Попробуйте написать "рок", "дискотека 90-х" или нажмите любую кнопку ниже!`,
+✨ Ваш персональный консьерж по культурным событиям:
+
+🎼 Классическая музыка — симфонические концерты ДВАСО
+🎸 Современные программы — рок, джаз, кроссовер  
+🌟 Семейные события — детские программы и спектакли
+🎯 Пушкинская карта — льготные билеты для молодежи
+
+Найдите свой идеальный вечер в филармонии!
+Напишите жанр или используйте меню ниже ⬇️`,
       isBot: true,
       timestamp: new Date(),
     }
@@ -186,31 +190,31 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
   });
 
   return (
-    <div className="flex flex-col h-screen max-w-4xl mx-auto bg-white shadow-lg">
+    <div className="flex flex-col h-screen max-w-4xl mx-auto chat-container">
       {/* Header */}
-      <header className="philharmonic-gradient text-white p-4 shadow-md">
+      <header className="philharmonic-header p-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-              <Music className="w-6 h-6" />
+          <div className="flex items-center space-x-4">
+            <div className="w-12 h-12 bg-gradient-to-br from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center border-2 border-yellow-300 shadow-lg">
+              <Music className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="font-semibold text-lg">Консультант Филармонии</h1>
-              <p className="text-blue-200 text-sm">В сети</p>
+              <h1 className="philharmonic-logo text-xl">Хабаровская филармония</h1>
+              <p className="text-yellow-200 text-sm">Консультант • В сети</p>
             </div>
           </div>
           <div className="flex space-x-2">
             <Button 
               variant="ghost" 
               size="icon" 
-              className="text-blue-200 hover:text-white hover:bg-white/20"
+              className="text-yellow-200 hover:text-white hover:bg-white/20 transition-colors"
               onClick={() => refreshEventsMutation.mutate()}
               disabled={refreshEventsMutation.isPending}
               title="Обновить мероприятия из Google Таблиц"
             >
               <RefreshCw className={`w-5 h-5 ${refreshEventsMutation.isPending ? 'animate-spin' : ''}`} />
             </Button>
-            <Button variant="ghost" size="icon" className="text-blue-200 hover:text-white hover:bg-white/20">
+            <Button variant="ghost" size="icon" className="text-yellow-200 hover:text-white hover:bg-white/20 transition-colors">
               <Settings className="w-6 h-6" />
             </Button>
           </div>
@@ -222,8 +226,8 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
         {chatMessages.map((msg) => (
           <div key={msg.id} className={`flex items-start space-x-3 ${!msg.isBot ? 'justify-end' : ''}`}>
             {msg.isBot && (
-              <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0">
-                <Music className="w-4 h-4 text-white" />
+              <div className="w-10 h-10 bg-gradient-to-br from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center flex-shrink-0 border-2 border-yellow-300 shadow-sm">
+                <Music className="w-5 h-5 text-white" />
               </div>
             )}
             

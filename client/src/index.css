@@ -3,38 +3,36 @@
 @tailwind utilities;
 
 :root {
+  /* Philharmonic Brand Colors - основанные на официальном сайте */
   --background: hsl(0, 0%, 100%);
-  --foreground: hsl(20, 14.3%, 4.1%);
-  --muted: hsl(60, 4.8%, 95.9%);
-  --muted-foreground: hsl(25, 5.3%, 44.7%);
+  --foreground: hsl(220, 15%, 15%);
+  --muted: hsl(220, 8%, 96%);
+  --muted-foreground: hsl(220, 6%, 46%);
   --popover: hsl(0, 0%, 100%);
-  --popover-foreground: hsl(20, 14.3%, 4.1%);
+  --popover-foreground: hsl(220, 15%, 15%);
   --card: hsl(0, 0%, 100%);
-  --card-foreground: hsl(20, 14.3%, 4.1%);
-  --border: hsl(20, 5.9%, 90%);
-  --input: hsl(20, 5.9%, 90%);
-  --primary: hsl(207, 90%, 54%);
-  --primary-foreground: hsl(211, 100%, 99%);
-  --secondary: hsl(60, 4.8%, 95.9%);
-  --secondary-foreground: hsl(24, 9.8%, 10%);
-  --accent: hsl(60, 4.8%, 95.9%);
-  --accent-foreground: hsl(24, 9.8%, 10%);
-  --destructive: hsl(0, 84.2%, 60.2%);
-  --destructive-foreground: hsl(60, 9.1%, 97.8%);
-  --ring: hsl(20, 14.3%, 4.1%);
-  --radius: 0.5rem;
+  --card-foreground: hsl(220, 15%, 15%);
+  --border: hsl(220, 13%, 91%);
+  --input: hsl(220, 13%, 91%);
+  --primary: hsl(220, 50%, 25%);
+  --primary-foreground: hsl(0, 0%, 98%);
+  --secondary: hsl(220, 8%, 96%);
+  --secondary-foreground: hsl(220, 15%, 15%);
+  --accent: hsl(45, 80%, 88%);
+  --accent-foreground: hsl(220, 15%, 15%);
+  --destructive: hsl(0, 84%, 60%);
+  --destructive-foreground: hsl(0, 0%, 98%);
+  --ring: hsl(220, 50%, 25%);
+  --radius: 0.75rem;
   
-  /* Philharmonic brand colors */
-  --philharmonic-50: hsl(207, 100%, 97%);
-  --philharmonic-100: hsl(207, 95%, 93%);
-  --philharmonic-200: hsl(207, 91%, 85%);
-  --philharmonic-300: hsl(207, 86%, 75%);
-  --philharmonic-400: hsl(207, 82%, 63%);
-  --philharmonic-500: hsl(207, 70%, 42%);
-  --philharmonic-600: hsl(207, 78%, 32%);
-  --philharmonic-700: hsl(207, 83%, 23%);
-  --philharmonic-800: hsl(207, 87%, 15%);
-  --philharmonic-900: hsl(207, 91%, 10%);
+  /* Philharmonic Elegant Colors */
+  --philharmonic-gold: hsl(45, 80%, 60%);
+  --philharmonic-gold-light: hsl(45, 80%, 88%);
+  --philharmonic-navy: hsl(220, 50%, 25%);
+  --philharmonic-navy-light: hsl(220, 30%, 40%);
+  --philharmonic-cream: hsl(45, 20%, 96%);
+  --philharmonic-burgundy: hsl(0, 45%, 35%);
+  --philharmonic-silver: hsl(220, 8%, 85%);
 }
 
 .dark {
@@ -68,31 +66,67 @@
   body {
     @apply font-sans antialiased bg-background text-foreground;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    background: linear-gradient(135deg, hsl(var(--philharmonic-cream)) 0%, hsl(var(--background)) 100%);
+    min-height: 100vh;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Playfair Display', 'Georgia', 'Times New Roman', serif;
   }
 }
 
-/* Custom philharmonic styles */
-.philharmonic-gradient {
-  background: linear-gradient(135deg, hsl(var(--philharmonic-600)), hsl(var(--philharmonic-500)));
+/* Philharmonic Elegant Styles */
+.philharmonic-header {
+  background: linear-gradient(135deg, hsl(var(--philharmonic-navy)) 0%, hsl(var(--philharmonic-navy-light)) 100%);
+  color: hsl(var(--philharmonic-gold-light));
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+.philharmonic-logo {
+  font-family: 'Playfair Display', serif;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.chat-container {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border: 1px solid hsl(var(--philharmonic-silver));
+  border-radius: 1rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
 }
 
 .chat-message-user {
-  background-color: hsl(var(--philharmonic-500));
+  background: linear-gradient(135deg, hsl(var(--philharmonic-navy)) 0%, hsl(var(--philharmonic-navy-light)) 100%);
   color: white;
+  border-radius: 1rem 1rem 0.25rem 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .chat-message-bot {
-  background-color: hsl(var(--philharmonic-50));
-  border: 1px solid hsl(var(--philharmonic-200));
+  background: hsl(var(--philharmonic-cream));
+  border: 1px solid hsl(var(--philharmonic-silver));
+  border-radius: 1rem 1rem 1rem 0.25rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .event-card {
-  transition: all 0.2s ease-in-out;
+  background: white;
+  border: 1px solid hsl(var(--philharmonic-silver));
+  border-radius: 1rem;
+  transition: all 0.3s ease-in-out;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 
 .event-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-4px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  border-color: hsl(var(--philharmonic-gold));
+}
+
+.event-card-featured {
+  border: 2px solid hsl(var(--philharmonic-gold));
+  background: linear-gradient(135deg, white 0%, hsl(var(--philharmonic-gold-light)) 100%);
 }
 
 /* Loading animation */

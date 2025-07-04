@@ -12,7 +12,7 @@ export default function ChatPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen">
       <ChatInterface 
         onShowContact={() => setIsContactModalOpen(true)}
         onShowNewsletter={() => setIsNewsletterModalOpen(true)}
