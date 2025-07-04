@@ -592,23 +592,27 @@ export class PhilharmonicTelegramBot {
     this.bot.onText(/\/start/, (msg) => {
       console.log('Received /start command from user:', msg.from?.username || msg.from?.id);
       const chatId = msg.chat.id;
-      const welcomeMessage = `Добро пожаловать в Хабаровскую краевую филармонию! 🎼
+      const welcomeMessage = `🏛️ **Хабаровская краевая филармония**
 
-Я помогу вам:
-• Найти интересные мероприятия
-• Получить информацию о билетах
-• Связаться с нами
-• Узнать адреса и время работы
+✨ Добро пожаловать в мир высокого искусства!
 
-Попробуйте написать "рок", "дискотека 90-х" или используйте команды ниже!`;
+**Ваш персональный консьерж по культурным событиям:**
+
+🎼 **Классическая музыка** — симфонические концерты ДВАСО
+🎸 **Современные программы** — рок, джаз, кроссовер  
+🌟 **Семейные события** — детские программы и спектакли
+🎯 **Пушкинская карта** — льготные билеты для молодежи
+
+Найдите свой идеальный вечер в филармонии!
+Напишите жанр или используйте меню ниже ⬇️`;
 
       const options = {
         reply_markup: {
           keyboard: [
-            [{ text: '🎵 Найти концерты' }, { text: '📞 Связаться с нами' }],
-            [{ text: '🕐 Время работы' }, { text: '📍 Адрес' }],
-            [{ text: '🔄 Начало' }],
-            [{ text: '🎭 Пушкинская карта' }, { text: '👶 Для детей' }]
+            [{ text: '🎼 Найти концерты' }, { text: '💬 Связаться с нами' }],
+            [{ text: '⏰ Время работы' }, { text: '🏛️ Адрес зала' }],
+            [{ text: '↺ Главное меню' }],
+            [{ text: '🎯 Пушкинская карта' }, { text: '🌟 Для детей' }]
           ],
           resize_keyboard: true,
           one_time_keyboard: false
@@ -701,38 +705,39 @@ export class PhilharmonicTelegramBot {
 
     try {
       // Обработка кнопок клавиатуры
-      if (userText === '📞 Связаться с нами') {
+      if (userText === '💬 Связаться с нами' || userText === '📞 Связаться с нами') {
         await this.handleContactsAndInfo(chatId);
         return;
       }
 
-      if (userText === '📍 Адрес') {
+      if (userText === '🏛️ Адрес зала' || userText === '📍 Адрес') {
         await this.handleAddress(chatId);
         return;
       }
 
-      if (userText === '🕐 Время работы') {
+      if (userText === '⏰ Время работы' || userText === '🕐 Время работы') {
         await this.handleWorkingHours(chatId);
         return;
       }
 
-      if (userText === '🎵 Найти концерты') {
+      if (userText === '🎼 Найти концерты' || userText === '🎵 Найти концерты') {
         await this.bot.sendMessage(chatId, 
-          'Напишите или скажите что ищете: жанр музыки, название группы или дату концерта.\n\nНапример: "рок", "дискотека 90-х", "классическая музыка"');
+          '🎼 **Поиск концертов**\n\n✨ Расскажите, что Вас интересует:\n\n🎵 Жанр музыки: "рок", "классика", "джаз"\n🎭 Название коллектива: "ДВАСО", "Глория"\n📅 Дата: "сегодня", "завтра", "выходные"\n\nИли просто опишите свои предпочтения!', 
+          { parse_mode: 'Markdown' });
         return;
       }
 
-      if (userText === '🎭 Пушкинская карта') {
+      if (userText === '🎯 Пушкинская карта' || userText === '🎭 Пушкинская карта') {
         await this.handlePushkinCard(chatId);
         return;
       }
 
-      if (userText === '👶 Для детей') {
+      if (userText === '🌟 Для детей' || userText === '👶 Для детей') {
         await this.handleChildrenEvents(chatId);
         return;
       }
 
-      if (userText === '🔄 Начало') {
+      if (userText === '↺ Главное меню' || userText === '🔄 Начало') {
         await this.handleRestart(chatId);
         return;
       }
@@ -907,15 +912,22 @@ export class PhilharmonicTelegramBot {
 
 
   private async handleContactsAndInfo(chatId: number) {
-    const contactResponse = `Касса: +7 (4212) 31-63-68
-Администрация зала: +7 (4212) 32-59-19
-Отдел продаж: +7 (4212) 32-89-51
-Email: habfil@mail.ru
-Сайт: phildv.ru
-https://vk.com/phildv 
-https://t.me/filarmoniya_khv 
+    const contactResponse = `🏛️ *Хабаровская краевая филармония*
 
-Или посетите кассу по адресу ул. Шевченко, 7`;
+📞 *Контактная информация:*
+🎫 Касса: +7 (4212) 31-63-68
+🏛️ Администрация зала: +7 (4212) 32-59-19
+💼 Отдел продаж: +7 (4212) 32-89-51
+
+📧 Email: habfil@mail.ru
+🌐 Сайт: phildv.ru
+
+📱 *Мы в соцсетях:*
+🔗 https://vk.com/phildv 
+📢 https://t.me/filarmoniya_khv 
+
+📍 *Касса работает по адресу:*
+ул. Шевченко, 7`;
     
     await this.bot.sendMessage(chatId, contactResponse);
   }
@@ -929,14 +941,14 @@ https://t.me/filarmoniya_khv
   }
 
   private async sendEventCard(chatId: number, event: Event) {
-    const shortEventCard = `🎵 ${event.title}
-${event.artist ? `👤 ${event.artist}` : ''}
+    const shortEventCard = `🎼 **${event.title}**
+${event.artist ? `🎭 ${event.artist}` : ''}
 📅 ${event.date} в ${event.time}
-📍 ${event.venue}
-💰 ${event.priceRange}
+🏛️ ${event.venue}
+💎 ${event.priceRange}
 ${event.ageRestriction ? `🔞 ${event.ageRestriction}` : ''}
 
-${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞 Билеты по телефону: +7 (4212) 32-29-81'}`;
+${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '📞 Билеты: +7 (4212) 32-29-81'}`;
 
     const keyboard = {
       inline_keyboard: [[
@@ -945,24 +957,27 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
     };
 
     await this.bot.sendMessage(chatId, shortEventCard, {
-      reply_markup: keyboard
+      reply_markup: keyboard,
+      parse_mode: 'Markdown'
     });
   }
 
   private async sendDetailedEventCard(chatId: number, event: Event) {
-    const detailedEventCard = `🎵 ${event.title}
-${event.artist ? `👤 ${event.artist}` : ''}
+    const detailedEventCard = `🎼 **${event.title}**
+${event.artist ? `🎭 ${event.artist}` : ''}
 📅 ${event.date} в ${event.time}
-📍 ${event.venue}
-💰 ${event.priceRange}
+🏛️ ${event.venue}
+💎 ${event.priceRange}
 ${event.ageRestriction ? `🔞 ${event.ageRestriction}` : ''}
 
-📋 Описание:
+📖 **Описание:**
 ${event.description}
 
-${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞 Билеты по телефону: +7 (4212) 32-29-81'}`;
+${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '📞 Билеты: +7 (4212) 32-29-81'}`;
 
-    await this.bot.sendMessage(chatId, detailedEventCard);
+    await this.bot.sendMessage(chatId, detailedEventCard, {
+      parse_mode: 'Markdown'
+    });
   }
 
   private async handlePushkinCard(chatId: number) {
@@ -1163,21 +1178,23 @@ ${event.ticketUrl ? `🎫 Купить билеты: ${event.ticketUrl}` : '📞
 
     const welcomeMessage = `${greeting}
 
-Я помогу Вам:
-🎫 Найти и забронировать билеты
-🎼 Подобрать концерты по вкусу
-📞 Получить контактную информацию
-🏛️ Узнать расписание и адреса
+✨ Ваш персональный консьерж по культурным событиям:
 
-Попробуйте написать "рок", "дискотека 90-х" или используйте команды ниже!`;
+🎼 Классическая музыка — симфонические концерты ДВАСО
+🎸 Современные программы — рок, джаз, кроссовер  
+🌟 Семейные события — детские программы и спектакли
+🎯 Пушкинская карта — льготные билеты для молодежи
+
+Найдите свой идеальный вечер в филармонии!
+Напишите жанр или используйте меню ниже ⬇️`;
 
     const options = {
       reply_markup: {
         keyboard: [
-          [{ text: '🎵 Найти концерты' }, { text: '📞 Связаться с нами' }],
-          [{ text: '🕐 Время работы' }, { text: '📍 Адрес' }],
-          [{ text: '🔄 Начало' }],
-          [{ text: '🎭 Пушкинская карта' }, { text: '👶 Для детей' }]
+          [{ text: '🎼 Найти концерты' }, { text: '💬 Связаться с нами' }],
+          [{ text: '⏰ Время работы' }, { text: '🏛️ Адрес зала' }],
+          [{ text: '↺ Главное меню' }],
+          [{ text: '🎯 Пушкинская карта' }, { text: '🌟 Для детей' }]
         ],
         resize_keyboard: true,
         one_time_keyboard: false
