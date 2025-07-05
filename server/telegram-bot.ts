@@ -514,6 +514,7 @@ export class PhilharmonicTelegramBot {
     // Проверка на отключение локального бота
     if (process.env.DISABLE_LOCAL_BOT === 'true') {
       console.log('Local bot disabled via DISABLE_LOCAL_BOT environment variable');
+      this.bot = null;
       return;
     }
     
