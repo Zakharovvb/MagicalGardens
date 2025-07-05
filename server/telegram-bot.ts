@@ -525,6 +525,8 @@ export class PhilharmonicTelegramBot {
     // Добавляем обработчик для успешного запуска polling
     this.bot.on('polling_error', (error) => {
       console.error('Telegram polling error:', error);
+      this.isPolling = false;
+      
       // При конфликте ждем и пытаемся заново
       if (error.message.includes('409') || error.message.includes('Conflict')) {
         console.log('Polling conflict detected, waiting before retry...');
@@ -532,7 +534,14 @@ export class PhilharmonicTelegramBot {
           if (!this.isPolling) {
             this.startBot();
           }
-        }, 5000);
+        }, 15000); // Увеличена задержка для стабильности
+      } else if (error.code === 'ECONNRESET' || error.code === 'ECONNREFUSED' || error.code === 'EFATAL') {
+        console.log('Connection error, retrying in 30 seconds...');
+        setTimeout(() => {
+          if (!this.isPolling) {
+            this.startBot();
+          }
+        }, 30000);
       }
     });
 
