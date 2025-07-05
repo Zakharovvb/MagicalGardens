@@ -1,7 +1,8 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
-import { telegramBot } from "./telegram-bot";
+// Telegram bot disabled for deployment
+// import { telegramBot } from "./telegram-bot";
 
 const app = express();
 app.use(express.json());
@@ -57,9 +58,8 @@ app.use((req, res, next) => {
     serveStatic(app);
   }
 
-  // Initialize Telegram bot
-  console.log('Starting Telegram bot initialization...');
-  console.log('Bot instance created:', telegramBot ? 'Yes' : 'No');
+  // Telegram bot disabled for deployment
+  console.log('Telegram bot initialization skipped (disabled for deployment)');
 
   // ALWAYS serve the app on port 5000
   // this serves both the API and the client.
@@ -71,6 +71,6 @@ app.use((req, res, next) => {
     reusePort: true,
   }, () => {
     log(`serving on port ${port}`);
-    log(`Telegram bot started and listening for messages`);
+    log(`Web server started (Telegram bot disabled for deployment)`);
   });
 })();
