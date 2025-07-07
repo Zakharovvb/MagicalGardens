@@ -556,6 +556,11 @@ export class PhilharmonicTelegramBot {
   }
 
   private async startBot() {
+    if (!this.bot) {
+      console.log('Bot is disabled, skipping start');
+      return;
+    }
+    
     if (this.isPolling) {
       console.log('Bot is already polling, stopping first...');
       await this.stopBot();
@@ -600,6 +605,11 @@ export class PhilharmonicTelegramBot {
   }
 
   private setupHandlers() {
+    if (!this.bot) {
+      console.log('Bot is disabled, skipping handlers setup');
+      return;
+    }
+    
     // Добавляем обработчики событий для диагностики
     this.bot.on('error', (error) => {
       console.error('Telegram bot error:', error);
