@@ -1,0 +1,1772 @@
+import TelegramBot from 'node-telegram-bot-api';
+import { storage } from './storage';
+import { FAQ_RESPONSES, generateContactResponse, findBestResponse } from './knowledge-base';
+import { googleSheetsService } from './google-sheets';
+import { voiceHandler } from './voice-handler';
+import type { Event } from '@shared/schema';
+import fs from 'fs';
+import https from 'https';
+
+// FAQ keywords detection
+function checkForFAQKeywords(query: string): string | null {
+  const lowercaseQuery = query.toLowerCase();
+  
+  if (lowercaseQuery.includes('билет') || lowercaseQuery.includes('купить') || lowercaseQuery.includes('заказать')) {
+    return FAQ_RESPONSES.билеты;
+  }
+  
+  if (lowercaseQuery.includes('контакт') || lowercaseQuery.includes('телефон') || lowercaseQuery.includes('звонить')) {
+    return FAQ_RESPONSES.контакты;
+  }
+  
+  if (lowercaseQuery.includes('адрес') || lowercaseQuery.includes('где находится') || lowercaseQuery.includes('как добраться')) {
+    return FAQ_RESPONSES.адрес;
+  }
+  
+  if (lowercaseQuery.includes('время') || lowercaseQuery.includes('часы') || lowercaseQuery.includes('расписание') || lowercaseQuery.includes('график')) {
+    return FAQ_RESPONSES.время;
+  }
+  
+  if (lowercaseQuery.includes('оператор') || lowercaseQuery.includes('человек') || lowercaseQuery.includes('администратор')) {
+    return generateContactResponse('оператор');
+  }
+  
+  return null;
+}
+
+// Smart query parsing function
+function parseSmartQuery(query: string): {
+  keywords: string[];
+  filters: {
+    genre?: string;
+    venue?: string;
+    priceMax?: number;
+    date?: string;
+    timeOfDay?: 'day' | 'evening' | 'morning';
+    audienceType?: 'kids' | 'family' | 'adult';
+    hall?: string;
+  };
+} {
+  let normalizedQuery = query.toLowerCase();
+  
+  // Предварительная обработка для объединения составных слов
+  normalizedQuery = normalizedQuery.replace(/после\s+завтра/gi, 'послезавтра');
+  normalizedQuery = normalizedQuery.replace(/на\s+выходные/gi, 'выходные');
+  normalizedQuery = normalizedQuery.replace(/на\s+выходных/gi, 'выходные');
+  normalizedQuery = normalizedQuery.replace(/в\s+выходные/gi, 'выходные');
+  
+  const keywords: string[] = [];
+  const filters: any = {};
+
+
+
+  // Расширенная календарная логика
+  const getExtendedDates = () => {
+    const now = new Date();
+    const formatDate = (date: Date) => {
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      return `${day}.${month}`;
+    };
+    
+    const result = {
+      today: formatDate(now),
+      tomorrow: formatDate(new Date(now.getTime() + 24 * 60 * 60 * 1000)),
+      dayAfterTomorrow: formatDate(new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000)),
+      weekdays: [] as string[],
+      weekend: [] as string[],
+      thisWeek: [] as string[],
+      nextWeek: [] as string[]
+    };
+    
+    // Определяем все дни текущей недели
+    const currentDay = now.getDay(); // 0=воскресенье, 1=понедельник...
+    const startOfWeek = new Date(now);
+    // Корректировка для русского календаря (понедельник - первый день недели)
+    const mondayOffset = currentDay === 0 ? -6 : 1 - currentDay;
+    startOfWeek.setDate(now.getDate() + mondayOffset); // Понедельник текущей недели
+    
+    // Дни текущей недели
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(startOfWeek);
+      day.setDate(startOfWeek.getDate() + i);
+      const formatted = formatDate(day);
+      result.thisWeek.push(formatted);
+      
+      // Выходные (суббота=5, воскресенье=6 в нашей неделе пн-вс)
+      if (i === 5 || i === 6) {
+        result.weekend.push(formatted);
+      } else {
+        result.weekdays.push(formatted);
+      }
+    }
+    
+    // Дни следующей недели
+    for (let i = 7; i < 14; i++) {
+      const day = new Date(startOfWeek);
+      day.setDate(startOfWeek.getDate() + i);
+      result.nextWeek.push(formatDate(day));
+    }
+    
+    // Определяем выходные дни текущей недели (суббота и воскресенье)
+    result.weekend = [result.thisWeek[5], result.thisWeek[6]]; // Суббота и воскресенье текущей недели
+    
+    return result;
+  };
+
+  const extendedDates = getExtendedDates();
+  const matchedDates: string[] = [];
+
+  // Обработка основных временных запросов
+  if (normalizedQuery.includes('сегодня')) {
+    matchedDates.push(extendedDates.today);
+  }
+  
+  if (normalizedQuery.includes('завтра') && !normalizedQuery.includes('послезавтра')) {
+    matchedDates.push(extendedDates.tomorrow);
+  }
+  
+  if (normalizedQuery.includes('послезавтра')) {
+    matchedDates.push(extendedDates.dayAfterTomorrow);
+  }
+  
+  // Выходные дни
+  if (normalizedQuery.includes('выходные') || normalizedQuery.includes('выходных') || 
+      normalizedQuery.includes('ближайшие выходные') || normalizedQuery.includes('ближайший выходной') ||
+      normalizedQuery.includes('выходной')) {
+    matchedDates.push(...extendedDates.weekend);
+  }
+  
+  // Будни
+  if (normalizedQuery.includes('будни') || normalizedQuery.includes('будний') || 
+      normalizedQuery.includes('рабочие дни') || normalizedQuery.includes('рабочий день')) {
+    matchedDates.push(...extendedDates.weekdays);
+  }
+  
+  // Конкретные дни недели
+  if (normalizedQuery.includes('понедельник') || normalizedQuery.includes('пн')) {
+    matchedDates.push(extendedDates.thisWeek[0]);
+  }
+  if (normalizedQuery.includes('вторник') || normalizedQuery.includes('вт')) {
+    matchedDates.push(extendedDates.thisWeek[1]);
+  }
+  if (normalizedQuery.includes('среда') || normalizedQuery.includes('среду') || normalizedQuery.includes('ср')) {
+    matchedDates.push(extendedDates.thisWeek[2]);
+  }
+  if (normalizedQuery.includes('четверг') || normalizedQuery.includes('чт')) {
+    matchedDates.push(extendedDates.thisWeek[3]);
+  }
+  if (normalizedQuery.includes('пятница') || normalizedQuery.includes('пятницу') || normalizedQuery.includes('пт')) {
+    matchedDates.push(extendedDates.thisWeek[4]);
+  }
+  if (normalizedQuery.includes('суббота') || normalizedQuery.includes('субботу') || normalizedQuery.includes('сб')) {
+    matchedDates.push(extendedDates.thisWeek[5]);
+  }
+  if (normalizedQuery.includes('воскресенье') || normalizedQuery.includes('воскресенья') || normalizedQuery.includes('вс')) {
+    matchedDates.push(extendedDates.thisWeek[6]);
+  }
+  
+  // Недельные периоды
+  if (normalizedQuery.includes('на этой неделе') || normalizedQuery.includes('текущая неделя')) {
+    matchedDates.push(...extendedDates.thisWeek);
+  }
+  
+  if (normalizedQuery.includes('на следующей неделе') || normalizedQuery.includes('следующая неделя')) {
+    matchedDates.push(...extendedDates.nextWeek);
+  }
+
+  if (matchedDates.length > 0) {
+    filters.date = matchedDates.join('|');
+  }
+
+  // Проверка на составные названия (исполнители + жанры)
+  const compositePatterns = [
+    'классика рока',
+    'рок классика', 
+    'симфонический рок',
+    'джаз фьюжн',
+    'поп рок'
+  ];
+
+  let isCompositeSearch = false;
+  compositePatterns.forEach(pattern => {
+    if (normalizedQuery.includes(pattern)) {
+      // Для составных названий ищем по всему названию как ключевому слову
+      keywords.push(...pattern.split(' '));
+      isCompositeSearch = true;
+    }
+  });
+
+  // Genre parsing (только если не составной поиск)
+  if (!isCompositeSearch) {
+    const genreMap = {
+      'джаз': 'джаз',
+      'классика': 'классика',
+      'классический': 'классика',
+      'симфон': 'классика',
+      'народный': 'фолк',
+      'детский': 'детские',
+      'детские': 'детские'
+    };
+
+    Object.entries(genreMap).forEach(([key, value]) => {
+      if (normalizedQuery.includes(key)) {
+        filters.genre = value;
+      }
+    });
+  }
+
+  // Time of day
+  if (normalizedQuery.includes('утром') || normalizedQuery.includes('утренний') || normalizedQuery.includes('утренние')) {
+    filters.timeOfDay = 'morning';
+  } else if (normalizedQuery.includes('днем') || normalizedQuery.includes('дневной') || normalizedQuery.includes('дневные')) {
+    filters.timeOfDay = 'day';
+  } else if (normalizedQuery.includes('вечером') || normalizedQuery.includes('вечерний') || normalizedQuery.includes('вечерние')) {
+    filters.timeOfDay = 'evening';
+  }
+  
+  // Hall/venue filters
+  if (normalizedQuery.includes('большой зал') || normalizedQuery.includes('большом зале')) {
+    filters.hall = 'Большой зал';
+  } else if (normalizedQuery.includes('малый зал') || normalizedQuery.includes('малом зале') || 
+             normalizedQuery.includes('камерный зал') || normalizedQuery.includes('камерном зале')) {
+    filters.hall = 'Малый зал';
+  }
+  
+  // Price filters
+  const priceMatch = normalizedQuery.match(/до\s*(\d+)/);
+  if (priceMatch) {
+    filters.priceMax = parseInt(priceMatch[1]);
+  }
+  if (normalizedQuery.includes('бесплатн') || normalizedQuery.includes('бесплатно')) {
+    filters.priceMax = 0;
+  }
+
+  // Audience type
+  if (normalizedQuery.includes('детям') || normalizedQuery.includes('детский') || normalizedQuery.includes('детские')) {
+    filters.audienceType = 'kids';
+    filters.genre = 'детские';
+  }
+
+  // Проверка на конкретную дату в формате "6 июля", "06 июля", "6-го июля" и т.д.
+  const datePattern = /(\d{1,2})\s*(?:-го)?\s*(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/i;
+  const dateMatch = normalizedQuery.match(datePattern);
+  
+  if (dateMatch) {
+    const day = dateMatch[1];
+    const monthName = dateMatch[2].toLowerCase();
+    
+    const monthNumbers: { [key: string]: string } = {
+      'января': '01', 'февраля': '02', 'марта': '03', 'апреля': '04',
+      'мая': '05', 'июня': '06', 'июля': '07', 'августа': '08',
+      'сентября': '09', 'октября': '10', 'ноября': '11', 'декабря': '12'
+    };
+    
+    const monthNumber = monthNumbers[monthName];
+    if (monthNumber) {
+      filters.date = `${day.padStart(2, '0')}.${monthNumber}`;
+    }
+  }
+
+  // Обработка новых типов запросов
+  
+  // Определение времени суток
+  const timeKeywords = {
+    'сейчас': 'now',
+    'ночные': 'night',
+    'ночью': 'night',
+    'ночной': 'night'
+  };
+
+  Object.entries(timeKeywords).forEach(([key, value]) => {
+    if (normalizedQuery.includes(key)) {
+      if (value === 'now') {
+        // Для "сейчас" используем текущую дату
+        filters.date = extendedDates.today;
+      } else if (value === 'night') {
+        filters.timeOfDay = 'evening'; // Ночные концерты обычно вечерние
+      }
+    }
+  });
+
+  // Обработка широких временных запросов
+  if (normalizedQuery.includes('этой неделе') || normalizedQuery.includes('на неделе') || 
+      normalizedQuery.includes('ближайшую неделю') || normalizedQuery.includes('ближайшей неделе') ||
+      normalizedQuery.includes('ближайшие концерты') || normalizedQuery.includes('ближайшие мероприятия')) {
+    // Для широких запросов убираем все фильтры и ищем все события
+    keywords.length = 0; // Очищаем ключевые слова
+    filters.date = undefined;
+    filters.genre = undefined;
+    filters.timeOfDay = undefined;
+    // Добавляем общий поисковый термин, который найдет все события
+    keywords.push('концерт');
+  }
+
+  // Обработка пространственных запросов
+  const locationKeywords = [
+    'где', 'рядом', 'близко', 'ближайший', 'центр', 'центре',
+    'улице', 'парк', 'парках', 'хабаровск', 'хабаровске'
+  ];
+
+  const hasLocationQuery = locationKeywords.some(keyword => 
+    normalizedQuery.includes(keyword)
+  );
+
+  // Обработка запросов о цене
+  if (normalizedQuery.includes('бесплатн')) {
+    filters.priceMax = 0;
+  }
+
+  // Обработка запросов "куда сходить"
+  if (normalizedQuery.includes('куда сходить')) {
+    // Добавляем дополнительные ключевые слова для лучшего поиска
+    keywords.push('рекомендуем', 'популярные');
+  }
+
+  // Обработка запросов "во сколько"
+  if (normalizedQuery.includes('во сколько')) {
+    // Этот запрос требует показа времени, но не влияет на фильтрацию
+    // Оставляем как есть для поиска
+  }
+
+  // Обработка запросов "афиша"
+  if (normalizedQuery.includes('афиша')) {
+    // Афиша - это все события, не добавляем дополнительных фильтров
+    // Но можем добавить приоритет к популярным событиям
+  }
+
+  // Обработка синонимов спектаклей
+  if (normalizedQuery.includes('спектакль') || normalizedQuery.includes('спектакли') || normalizedQuery.includes('театр')) {
+    // Спектакли тоже могут быть в филармонии
+    keywords.push('спектакль', 'театр', 'драма');
+  }
+
+  // Добавляем обработку праздников
+  const holidays = [
+    'новый год', 'рождество', '23 февраля', '8 марта', '1 мая', '9 мая',
+    'день россии', '4 ноября', 'день народного единства'
+  ];
+  
+  holidays.forEach(holiday => {
+    if (normalizedQuery.includes(holiday)) {
+      // Для праздников добавляем расширенный поиск по датам
+      keywords.push(holiday.split(' ')[0]); // Добавляем ключевое слово
+    }
+  });
+
+  // Extract remaining keywords
+  const excludeWords = [
+    'сегодня', 'завтра', 'послезавтра', 'выходные', 'выходной', 'выходных',
+    'понедельник', 'вторник', 'среда', 'среду', 'четверг', 'пятница', 'пятницу',
+    'суббота', 'субботу', 'воскресенье', 'воскресенья', 'будни', 'будний',
+    'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс',
+    'днем', 'вечером', 'дневной', 'вечерний', 'утром', 'утренний', 'утренние', 'дневные', 'вечерние', 'сейчас',
+    'детям', 'детский', 'детские', 'концерт', 'концерты', 'концерте', 'концертов', 'концертах',
+    'после', 'перед', 'через', 'на', 'в', 'с', 'по', 'от', 'до', 'для',
+    'билет', 'билеты', 'билетов', 'мероприятие', 'мероприятия', 'мероприятий',
+    'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+    'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+    'где', 'рядом', 'близко', 'ближайший', 'ближайшие', 'центр', 'центре',
+    'улице', 'парк', 'парках', 'хабаровск', 'хабаровске',
+    'бесплатн', 'бесплатные', 'куда', 'сходить', 'сколько',
+    'большой', 'малый', 'камерный', 'зал', 'зале', 'большом', 'малом', 'камерном', 'рублей', 'руб',
+    'афиша', 'спектакль', 'спектакли', 'театр', 'ночные',
+    'ночью', 'ночной', 'этой', 'неделе', 'какие', 'во',
+    'рабочие', 'рабочий', 'день', 'дни', 'текущая', 'следующая',
+    'новый', 'год', 'рождество', 'февраля', 'марта', 'мая',
+    'народного', 'единства', 'россии'
+  ];
+  
+  const words = normalizedQuery.split(/\s+/);
+  words.forEach(word => {
+    if (word.length > 2 && 
+        !excludeWords.includes(word) &&
+        !word.match(/^\d+$/)) {
+      keywords.push(word);
+    }
+  });
+
+  return { keywords, filters };
+}
+
+// Generate bot response
+function generateBotResponse(query: string, results: Event[]): string {
+  const queryLower = query.toLowerCase();
+  
+  if (results.length === 0) {
+    // Специальные сообщения для разных типов запросов
+    
+    // Временные запросы
+    if (queryLower.includes('сегодня') || queryLower.includes('сейчас')) {
+      return `На сегодня мероприятий не найдено. Попробуйте поискать на завтра или выходные, либо используйте кнопки для поиска по категориям.`;
+    }
+    
+    if (queryLower.includes('завтра')) {
+      return `На завтра мероприятий не найдено. Попробуйте поискать на выходные или на следующую неделю.`;
+    }
+    
+    if (queryLower.includes('выходные')) {
+      return `На выходные мероприятий не найдено. Попробуйте поискать на следующую неделю или воспользуйтесь кнопками для поиска по категориям.`;
+    }
+    
+    // Пространственные запросы
+    if (queryLower.includes('где') || queryLower.includes('рядом') || queryLower.includes('центр')) {
+      return `Все концерты Хабаровской краевой филармонии проходят в здании филармонии по адресу: ул. Шевченко, 7, Хабаровск. Попробуйте поискать по дате или жанру.`;
+    }
+    
+    // Запросы о времени
+    if (queryLower.includes('во сколько') || queryLower.includes('время')) {
+      return `Время начала мероприятий указано в описании каждого события. Попробуйте поискать конкретное мероприятие.`;
+    }
+    
+    // Ценовые запросы
+    if (queryLower.includes('бесплатн')) {
+      return `Бесплатных мероприятий на данный момент нет. Все концерты филармонии платные. Цены указаны в описании каждого события.`;
+    }
+    
+    // Запросы о спектаклях
+    if (queryLower.includes('спектакль') || queryLower.includes('театр')) {
+      return `Спектаклей в филармонии не найдено. Мы специализируемся на музыкальных концертах. Попробуйте поискать концерты или воспользуйтесь кнопками выбора категорий.`;
+    }
+    
+    // Запросы "куда сходить"
+    if (queryLower.includes('куда сходить')) {
+      return `Рекомендуем посетить наши популярные концерты! Воспользуйтесь кнопками для поиска по категориям или поищите по дате.`;
+    }
+    
+    // Запросы афиши
+    if (queryLower.includes('афиша')) {
+      return `Афиша на указанный период пуста. Попробуйте поискать на другую дату или воспользуйтесь кнопками для просмотра всех категорий.`;
+    }
+    
+    // Специальная обработка для музыкальных жанров
+    const genreQueries = ['рок', 'роковая', 'джаз', 'джазовая', 'блюз', 'поп', 'популярная', 'электронная', 'танцевальная', 'дискотека', 'классика', 'классическая', 'камерная', 'хоровая', 'вокальная', 'инструментальная'];
+    const isGenreQuery = genreQueries.some(genre => queryLower.includes(genre));
+    
+    if (isGenreQuery) {
+      return `По запросу "${query}" мероприятий не найдено. 
+      
+В данный момент в репертуаре филармонии представлены:
+🎸 Рок-музыка
+🎼 Классическая музыка  
+🎵 Кроссовер
+🎭 Камерная музыка
+🎪 Детские программы
+🏛️ Пушкинская карта
+
+Попробуйте написать или сказать один из этих жанров, либо свяжитесь с нашим оператором для получения дополнительной информации.`;
+    }
+    
+    return `По запросу "${query}" мероприятий не найдено. Попробуйте написать или сказать другие критерии поиска, либо свяжитесь с нашим оператором для получения более подробной информации.`;
+  }
+  
+  const count = results.length;
+  const eventWord = count === 1 ? 'мероприятие' : count < 5 ? 'мероприятия' : 'мероприятий';
+  
+  // Специальные сообщения для успешного поиска
+  if (queryLower.includes('сегодня') || queryLower.includes('сейчас')) {
+    return `На сегодня найдено ${count} ${eventWord}:`;
+  }
+  
+  if (queryLower.includes('завтра')) {
+    return `На завтра найдено ${count} ${eventWord}:`;
+  }
+  
+  if (queryLower.includes('выходные')) {
+    return `На выходные найдено ${count} ${eventWord}:`;
+  }
+  
+  if (queryLower.includes('вечером') || queryLower.includes('ночн')) {
+    return `Вечерних мероприятий найдено ${count} ${eventWord}:`;
+  }
+  
+  if (queryLower.includes('детей') || queryLower.includes('детск')) {
+    return `Детских мероприятий найдено ${count} ${eventWord}:`;
+  }
+  
+  if (queryLower.includes('афиша')) {
+    return `В афише ${count} ${eventWord}:`;
+  }
+  
+  return `Найдено ${count} ${eventWord} по запросу "${query}":`;
+}
+
+const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+
+interface UserContext {
+  lastQuery?: string;
+  lastQueryType?: 'general' | 'pushkin' | 'children';
+  lastResults?: Event[];
+}
+
+// Список администраторов (укажите ваш Telegram ID)
+const ADMIN_IDS = [459915410, 5792078184]; // Замените на ваши реальные ID
+
+export class PhilharmonicTelegramBot {
+  private bot: TelegramBot | null = null;
+  private isPolling = false;
+  private userContexts: Map<number, UserContext> = new Map();
+  private userIds: Set<number> = new Set(); // Хранение ID всех пользователей
+
+  constructor() {
+    console.log('Initializing Telegram bot...');
+    
+    // Проверка на отключение локального бота
+    if (process.env.DISABLE_LOCAL_BOT === 'true') {
+      console.log('❌ Local bot COMPLETELY DISABLED via DISABLE_LOCAL_BOT environment variable');
+      this.bot = null;
+      return;
+    }
+    
+    this.bot = new TelegramBot(TELEGRAM_TOKEN, { 
+      polling: false  // Отключаем автополling
+    });
+    
+    // Добавляем обработчик для успешного запуска polling
+    this.bot.on('polling_error', (error) => {
+      console.error('Telegram polling error:', error);
+      this.isPolling = false;
+      
+      // При конфликте ждем и пытаемся заново
+      if (error.message.includes('409') || error.message.includes('Conflict')) {
+        console.log('Polling conflict detected, waiting before retry...');
+        setTimeout(() => {
+          if (!this.isPolling) {
+            this.startBot();
+          }
+        }, 15000); // Увеличена задержка для стабильности
+      } else if (error.code === 'ECONNRESET' || error.code === 'ECONNREFUSED' || error.code === 'EFATAL') {
+        console.log('Connection error, retrying in 30 seconds...');
+        setTimeout(() => {
+          if (!this.isPolling) {
+            this.startBot();
+          }
+        }, 30000);
+      }
+    });
+
+    this.setupHandlers();
+    
+    // Запускаем с задержкой, чтобы избежать конфликтов
+    setTimeout(() => {
+      this.startBot();
+    }, 2000);
+    
+    console.log('Telegram bot initialized with token:', TELEGRAM_TOKEN ? 'Token present' : 'No token');
+  }
+
+  private async startBot() {
+    if (!this.bot) {
+      console.log('Bot is disabled, skipping start');
+      return;
+    }
+    
+    if (this.isPolling) {
+      console.log('Bot is already polling, stopping first...');
+      await this.stopBot();
+    }
+
+    try {
+      // Добавляем небольшую задержку перед запуском
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      await this.bot.startPolling({
+        polling: {
+          interval: 1000,
+          params: {
+            timeout: 10
+          }
+        }
+      });
+      this.isPolling = true;
+      console.log('Telegram bot polling started successfully');
+    } catch (error) {
+      console.error('Failed to start polling:', error);
+      this.isPolling = false;
+    }
+  }
+
+  public async stopBot() {
+    if (!this.isPolling) {
+      return;
+    }
+
+    try {
+      await this.bot.stopPolling({ reason: 'Restarting bot instance' });
+      this.isPolling = false;
+      console.log('Telegram bot polling stopped');
+      
+      // Добавляем задержку для полной остановки
+      await new Promise(resolve => setTimeout(resolve, 500));
+    } catch (error) {
+      console.error('Error stopping bot:', error);
+      this.isPolling = false;
+    }
+  }
+
+  private setupHandlers() {
+    if (!this.bot) {
+      console.log('Bot is disabled, skipping handlers setup');
+      return;
+    }
+    
+    // Добавляем обработчики событий для диагностики
+    this.bot.on('error', (error) => {
+      console.error('Telegram bot error:', error);
+    });
+
+    // Обработка команды /start
+    this.bot.onText(/\/start/, (msg) => {
+      console.log('Received /start command from user:', msg.from?.username || msg.from?.id);
+      const chatId = msg.chat.id;
+      const welcomeMessage = `🏛️ **Хабаровская краевая филармония**
+
+✨ Добро пожаловать в мир высокого искусства!
+
+**Ваш персональный консультант по культурным событиям:**
+
+🎼 **Классическая музыка** — симфонические концерты ДВАСО
+🎸 **Современные программы** — рок, джаз, кроссовер  
+🌟 **Семейные события** — детские программы и спектакли
+🎯 **Пушкинская карта** — льготные билеты для молодежи
+
+Найдите свой идеальный вечер в филармонии!
+Напишите жанр или используйте меню ниже ⬇️`;
+
+      const options = {
+        reply_markup: {
+          keyboard: [
+            [{ text: '🎼 Найти концерты' }, { text: '💬 Связаться с нами' }],
+            [{ text: '⏰ Время работы' }, { text: '🏛️ Адрес зала' }],
+            [{ text: '↺ Главное меню' }],
+            [{ text: '🎯 Пушкинская карта' }, { text: '🌟 Для детей' }]
+          ],
+          resize_keyboard: true,
+          one_time_keyboard: false
+        }
+      };
+
+      this.bot.sendMessage(chatId, welcomeMessage, options).then(() => {
+        console.log('Welcome message sent successfully to', chatId);
+      }).catch((error) => {
+        console.error('Failed to send welcome message:', error);
+      });
+    });
+
+    // Обработка callback кнопок
+    this.bot.on('callback_query', async (callbackQuery) => {
+      const msg = callbackQuery.message;
+      const data = callbackQuery.data;
+      
+      if (!msg || !data) return;
+      
+      const chatId = msg.chat.id;
+      
+      if (data.startsWith('details_')) {
+        const eventId = parseInt(data.replace('details_', ''));
+        const event = await storage.getEvent(eventId);
+        
+        if (event) {
+          await this.sendDetailedEventCard(chatId, event);
+        } else {
+          await this.bot.sendMessage(chatId, 'Событие не найдено');
+        }
+        
+        // Подтверждение обработки callback
+        await this.bot.answerCallbackQuery(callbackQuery.id);
+      }
+    });
+
+    // Обработка всех текстовых сообщений
+    this.bot.on('message', async (msg) => {
+      console.log('Received message:', msg.text, 'from user:', msg.from?.username || msg.from?.id);
+      if (msg.text && !msg.text.startsWith('/')) {
+        await this.handleTextMessage(msg);
+      }
+    });
+
+    // Обработка голосовых сообщений
+    this.bot.on('voice', async (msg) => {
+      console.log('Received voice message from user:', msg.from?.username || msg.from?.id);
+      await this.handleVoiceMessage(msg);
+    });
+
+    // Обработка видео сообщений (кружки)
+    this.bot.on('video_note', async (msg) => {
+      console.log('Received video note from user:', msg.from?.username || msg.from?.id);
+      await this.handleVideoNoteMessage(msg);
+    });
+  }
+
+  private async handleTextMessage(msg: TelegramBot.Message) {
+    const chatId = msg.chat.id;
+    const userText = msg.text || '';
+
+    // Сохраняем ID пользователя
+    this.userIds.add(chatId);
+
+    console.log(`[handleTextMessage] Processing: "${userText}" from chat: ${chatId}`);
+    
+    // Проверяем админские команды
+    if (ADMIN_IDS.includes(chatId)) {
+      if (userText.startsWith('/admin_broadcast ')) {
+        await this.handleAdminBroadcast(chatId, userText.substring(16));
+        return;
+      }
+      
+      if (userText === '/admin_stats') {
+        await this.handleAdminStats(chatId);
+        return;
+      }
+      
+      if (userText === '/admin_maintenance_on') {
+        await this.handleMaintenanceMode(chatId, true);
+        return;
+      }
+      
+      if (userText === '/admin_maintenance_off') {
+        await this.handleMaintenanceMode(chatId, false);
+        return;
+      }
+    }
+
+    try {
+      // Обработка кнопок клавиатуры
+      if (userText === '💬 Связаться с нами' || userText === '📞 Связаться с нами') {
+        await this.handleContactsAndInfo(chatId);
+        return;
+      }
+
+      if (userText === '🏛️ Адрес зала' || userText === '📍 Адрес') {
+        await this.handleAddress(chatId);
+        return;
+      }
+
+      if (userText === '⏰ Время работы' || userText === '🕐 Время работы') {
+        await this.handleWorkingHours(chatId);
+        return;
+      }
+
+      if (userText === '🎼 Найти концерты' || userText === '🎵 Найти концерты') {
+        await this.bot.sendMessage(chatId, 
+          '🎼 **Поиск концертов**\n\n✨ Расскажите, что Вас интересует:\n\n🎵 Жанр музыки: "рок", "классика", "джаз"\n🎭 Название коллектива: "ДВАСО", "Глория"\n📅 Дата: "сегодня", "завтра", "выходные"\n\nИли просто опишите свои предпочтения!', 
+          { parse_mode: 'Markdown' });
+        return;
+      }
+
+      if (userText === '🎯 Пушкинская карта' || userText === '🎭 Пушкинская карта') {
+        await this.handlePushkinCard(chatId);
+        return;
+      }
+
+      if (userText === '🌟 Для детей' || userText === '👶 Для детей') {
+        await this.handleChildrenEvents(chatId);
+        return;
+      }
+
+      if (userText === '↺ Главное меню' || userText === '🔄 Начало') {
+        await this.handleRestart(chatId);
+        return;
+      }
+
+      // Проверяем составные запросы с билетами - приоритизируем поиск вместо FAQ
+      const ticketKeywords = ['билеты', 'касса', 'купить билеты', 'заказать билеты', 'стоимость билетов', 'цена билетов', 'цены', 'сколько стоит'];
+      const timeKeywords = ['сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'утром', 'днем', 'вечером', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+      const placeKeywords = ['филармония', 'зал', 'сцена', 'концертный зал', 'где', 'место'];
+      const artistKeywords = ['орни', 'двасо', 'хор', 'капелла', 'оркестр', 'плотникова', 'глория', 'николаева', 'русу'];
+      
+      const hasTickets = ticketKeywords.some(keyword => userText.toLowerCase().includes(keyword));
+      const hasTimeOrPlace = timeKeywords.some(keyword => userText.toLowerCase().includes(keyword)) || 
+                            placeKeywords.some(keyword => userText.toLowerCase().includes(keyword)) ||
+                            artistKeywords.some(keyword => userText.toLowerCase().includes(keyword));
+      
+      let skipFAQ = false;
+      let skipPolite = false;
+      if (hasTickets && hasTimeOrPlace) {
+        console.log('Composite query detected in text: tickets + search criteria, prioritizing search over FAQ and polite responses');
+        skipFAQ = true; // Пропускаем FAQ и переходим к поиску
+        skipPolite = true; // Пропускаем вежливые ответы
+      } else if (hasTickets) {
+        console.log('Tickets query detected: redirecting to search');
+        skipFAQ = true; // Все запросы о билетах идут в поиск
+        skipPolite = true;
+      }
+
+      // Специальная обработка запросов "все" и "все концерты" - ПРИОРИТЕТ!
+      if (this.isShowAllQuery(userText)) {
+        console.log('Show all query detected:', userText);
+        const userContext = this.userContexts.get(chatId);
+        
+        // Если есть контекст последнего запроса, используем его
+        if (userContext && userContext.lastResults && userContext.lastResults.length > 0) {
+          console.log(`Using context from last ${userContext.lastQueryType} query`);
+          const events = userContext.lastResults;
+          
+          let responseText = '';
+          switch (userContext.lastQueryType) {
+            case 'pushkin':
+              responseText = `🎭 Все мероприятия по Пушкинской карте (${events.length}):`;
+              break;
+            case 'children':
+              responseText = `👶 Все детские мероприятия (${events.length}):`;
+              break;
+            default:
+              responseText = `Все найденные мероприятия (${events.length}):`;
+          }
+          
+          await this.bot.sendMessage(chatId, responseText);
+          
+          // Отправка карточек событий из контекста
+          for (const event of events) {
+            await this.sendEventCard(chatId, event);
+          }
+          console.log('Context-based event cards sent successfully');
+          return;
+        }
+        
+        // Если контекста нет, показываем все мероприятия
+        const allEvents = await storage.getAllEvents();
+        console.log('Found all events count:', allEvents.length);
+        
+        const responseText = `Все мероприятия (${allEvents.length}):`;
+        await this.bot.sendMessage(chatId, responseText);
+        
+        // Отправка всех карточек событий
+        for (const event of allEvents) {
+          await this.sendEventCard(chatId, event);
+        }
+        console.log('All event cards sent successfully');
+        return;
+      }
+
+      // Проверка на вежливые фразы (только если не составной запрос)
+      if (!skipPolite) {
+        const politeResponse = findBestResponse(userText);
+        if (politeResponse) {
+          console.log(`[DEBUG] Polite response triggered for: "${userText}"`);
+          await this.bot.sendMessage(chatId, politeResponse);
+          return;
+        }
+      }
+
+      // Проверка FAQ (только если не составной запрос)
+      if (!skipFAQ) {
+        const faqResponse = checkForFAQKeywords(userText);
+        if (faqResponse) {
+          console.log(`[DEBUG] FAQ response triggered for: "${userText}"`);
+          await this.bot.sendMessage(chatId, faqResponse);
+          return;
+        }
+      }
+
+      // Интеллектуальный поиск событий с парсингом запроса
+      console.log('Starting smart query parsing for:', userText);
+      try {
+        // Расширяем запрос синонимами
+        const expandedQuery = this.expandQueryWithSynonyms(userText);
+        console.log('Original query:', userText, '-> Expanded query:', expandedQuery);
+        
+        const parsedQuery = parseSmartQuery(expandedQuery);
+        console.log('Parsed query result:', JSON.stringify(parsedQuery, null, 2));
+        
+        console.log('Searching events with keywords:', parsedQuery.keywords.join(' '), 'and filters:', parsedQuery.filters);
+        const events = await storage.searchEvents(parsedQuery.keywords.join(' '), parsedQuery.filters);
+        console.log('Found events count:', events.length);
+        
+        // Сохраняем контекст поискового запроса
+        this.userContexts.set(chatId, {
+          lastQuery: userText,
+          lastQueryType: 'general',
+          lastResults: events
+        });
+        
+        // Проверяем, является ли это специфическим жанровым запросом
+        const genreQueries = ['рок', 'роковая', 'джаз', 'джазовая', 'блюз', 'поп', 'популярная', 'электронная', 'танцевальная', 'дискотека', 'классика', 'классическая', 'камерная', 'хоровая', 'вокальная', 'инструментальная'];
+        const isSpecificGenreQuery = genreQueries.some(genre => userText.toLowerCase().includes(genre));
+
+        // Если запрос был общим (но не жанровым) и результатов мало/нет, предлагаем показать все события
+        if (this.isGeneralQuery(userText) && !this.isShowAllQuery(userText) && !isSpecificGenreQuery) {
+          if (events.length > 3) {
+            // Много результатов - предлагаем уточнение
+            await this.sendRefinementSuggestion(chatId, events, userText);
+            return;
+          } else if (events.length === 0) {
+            // Нет результатов по общему запросу - предлагаем все события
+            const allEvents = await storage.getAllEvents();
+            await this.sendRefinementSuggestion(chatId, allEvents, 'все мероприятия');
+            return;
+          }
+        }
+        
+        const botResponse = generateBotResponse(userText, events);
+        console.log('Bot response generated:', botResponse);
+
+        // Отправляем текстовый ответ
+        await this.bot.sendMessage(chatId, botResponse);
+        console.log('Bot response sent successfully');
+
+        // Голосовые ответы временно отключены
+        // try {
+        //   const shortText = botResponse.length > 500 ? botResponse.substring(0, 500) + '...' : botResponse;
+        //   const audioBuffer = await voiceHandler.generateSpeech(shortText);
+        //   await this.bot.sendVoice(chatId, audioBuffer, { caption: '🎵 Голосовой ответ' });
+        //   console.log('Voice response sent successfully');
+        // } catch (voiceError) {
+        //   console.log('Voice response not available:', (voiceError as Error).message);
+        // }
+
+        // Отправка карточек событий
+        if (events.length > 0) {
+          console.log('Sending event cards...');
+          for (const event of events) {
+            await this.sendEventCard(chatId, event);
+          }
+          console.log('Event cards sent successfully');
+        }
+      } catch (searchError) {
+        console.error('Error in search logic:', searchError);
+        console.error('Search error stack:', (searchError as Error)?.stack);
+        throw searchError;
+      }
+
+    } catch (error) {
+      console.error('Telegram bot error:', error);
+      await this.bot.sendMessage(chatId, 
+        'Произошла ошибка при обработке запроса. Попробуйте еще раз или свяжитесь с оператором.');
+    }
+  }
+
+
+
+  private async handleContactsAndInfo(chatId: number) {
+    const contactResponse = `🏛️ *Хабаровская краевая филармония*
+
+📞 *Контактная информация:*
+🎫 Касса: +7 (4212) 31-63-68
+🏛️ Администрация зала: +7 (4212) 32-59-19
+💼 Отдел продаж: +7 (4212) 32-89-51
+
+📧 Email: habfil@mail.ru
+🌐 Сайт: phildv.ru
+
+📱 *Мы в соцсетях:*
+🔗 https://vk.com/phildv 
+📢 https://t.me/filarmoniya_khv 
+
+📍 *Касса работает по адресу:*
+ул. Шевченко, 7`;
+    
+    await this.bot.sendMessage(chatId, contactResponse);
+  }
+
+  private async handleAddress(chatId: number) {
+    await this.bot.sendMessage(chatId, FAQ_RESPONSES.адрес);
+  }
+
+  private async handleWorkingHours(chatId: number) {
+    await this.bot.sendMessage(chatId, FAQ_RESPONSES.время);
+  }
+
+  private async sendEventCard(chatId: number, event: Event) {
+    const shortEventCard = `🎼 **${event.title}**
+${event.artist ? `🎭 ${event.artist}` : ''}
+📅 ${event.date} в ${event.time}
+🏛️ ${event.venue}
+💎 ${event.priceRange}
+${event.ageRestriction ? `🔞 ${event.ageRestriction}` : ''}
+
+${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '📞 Билеты: +7 (4212) 32-29-81'}`;
+
+    const keyboard = {
+      inline_keyboard: [[
+        { text: '📖 Подробнее', callback_data: `details_${event.id}` }
+      ]]
+    };
+
+    await this.bot.sendMessage(chatId, shortEventCard, {
+      reply_markup: keyboard,
+      parse_mode: 'Markdown'
+    });
+  }
+
+  private async sendDetailedEventCard(chatId: number, event: Event) {
+    const detailedEventCard = `🎼 **${event.title}**
+${event.artist ? `🎭 ${event.artist}` : ''}
+📅 ${event.date} в ${event.time}
+🏛️ ${event.venue}
+💎 ${event.priceRange}
+${event.ageRestriction ? `🔞 ${event.ageRestriction}` : ''}
+
+📖 **Описание:**
+${event.description}
+
+${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '📞 Билеты: +7 (4212) 32-29-81'}`;
+
+    await this.bot.sendMessage(chatId, detailedEventCard, {
+      parse_mode: 'Markdown'
+    });
+  }
+
+  private async handlePushkinCard(chatId: number) {
+    try {
+      console.log('Fetching Pushkin Card events...');
+      const events = await googleSheetsService.fetchPushkinCardEvents();
+      
+      // Сохраняем контекст пользователя
+      this.userContexts.set(chatId, {
+        lastQuery: 'Пушкинская карта',
+        lastQueryType: 'pushkin',
+        lastResults: events
+      });
+      
+      if (events.length === 0) {
+        await this.bot.sendMessage(chatId, 
+          '🎭 К сожалению, в данный момент мероприятий по Пушкинской карте не запланировано.\n\nСледите за обновлениями на нашем сайте phildv.ru');
+        return;
+      }
+
+      // Если много событий, предлагаем уточнение
+      if (events.length > 3) {
+        await this.sendRefinementSuggestion(chatId, events, 'Пушкинская карта');
+        return;
+      }
+
+      const responseText = `🎭 **Мероприятия по Пушкинской карте** (${events.length}):`;
+      await this.bot.sendMessage(chatId, responseText, { parse_mode: 'Markdown' });
+
+      // Отправка карточек событий
+      for (const event of events) {
+        await this.sendEventCard(chatId, event);
+      }
+    } catch (error) {
+      console.error('Error fetching Pushkin Card events:', error);
+      await this.bot.sendMessage(chatId, 
+        'Произошла ошибка при загрузке мероприятий по Пушкинской карте. Попробуйте позже или свяжитесь с оператором.');
+    }
+  }
+
+  private async handleChildrenEvents(chatId: number) {
+    try {
+      console.log('Fetching children events...');
+      const events = await googleSheetsService.fetchChildrenEvents();
+      
+      // Сохраняем контекст пользователя
+      this.userContexts.set(chatId, {
+        lastQuery: 'Детские мероприятия',
+        lastQueryType: 'children',
+        lastResults: events
+      });
+      
+      if (events.length === 0) {
+        await this.bot.sendMessage(chatId, 
+          '👶 В данный момент детских мероприятий не запланировано.\n\nСледите за обновлениями на нашем сайте phildv.ru');
+        return;
+      }
+
+      const responseText = `👶 **Детские мероприятия** (${events.length}):`;
+      await this.bot.sendMessage(chatId, responseText, { parse_mode: 'Markdown' });
+
+      // Отправка карточек событий
+      for (const event of events) {
+        await this.sendEventCard(chatId, event);
+      }
+    } catch (error) {
+      console.error('Error fetching children events:', error);
+      await this.bot.sendMessage(chatId, 
+        'Произошла ошибка при загрузке детских мероприятий. Попробуйте позже или свяжитесь с оператором.');
+    }
+  }
+
+  private isGeneralQuery(query: string): boolean {
+    const generalQueries = [
+      'концерт', 'концерты', 'концертах', 'концертов', 'мероприятие', 'мероприятия', 'событие', 'события',
+      'да', 'хорошо', 'ок', 'покажи', 'покажите', 'найди', 'найдите',
+      'что есть', 'что будет', 'расскажи', 'расскажите', 'музыка', 'музыку',
+      'программа', 'программы', 'репертуар', 'афиша'
+    ];
+    
+    const normalizedQuery = query.toLowerCase().trim();
+    return generalQueries.some(general => 
+      normalizedQuery === general || 
+      normalizedQuery.includes(general)
+    );
+  }
+
+  private isShowAllQuery(query: string): boolean {
+    const showAllQueries = [
+      'все', 'всё', 'всех', 'всем', 'всего',
+      'покажи все', 'покажите все', 'покажи всё', 'покажите всё',
+      'показать все', 'показать всё', 'все мероприятия', 'все концерты',
+      'всё покажи', 'всё показать', 'хочу все', 'хочу всё',
+      'дай все', 'дайте все', 'выведи все', 'выведите все'
+    ];
+    
+    // Общие запросы на показ концертов (без конкретики)
+    const generalShowQueries = [
+      'покажи концерты', 'покажите концерты', 'показать концерты',
+      'покажи мероприятия', 'покажите мероприятия', 'показать мероприятия',
+      'покажи программы', 'покажите программы', 'показать программы',
+      'концерты', 'мероприятия', 'программы', 'репертуар'
+    ];
+    
+    const normalizedQuery = query.toLowerCase().trim();
+    
+    // Проверяем точные совпадения для общих запросов
+    const isGeneralShow = generalShowQueries.some(generalQuery => 
+      normalizedQuery === generalQuery
+    );
+    
+    // Проверяем запросы "показать все"
+    const isShowAll = showAllQueries.some(showAll => 
+      normalizedQuery === showAll || 
+      normalizedQuery.includes(showAll)
+    );
+    
+    return isShowAll || isGeneralShow;
+  }
+
+  private async sendRefinementSuggestion(chatId: number, events: Event[], originalQuery: string) {
+    // Анализируем доступные фильтры
+    const uniqueDates = events.map(e => e.date).filter((date, i, arr) => arr.indexOf(date) === i).sort();
+    const uniqueVenues = events.map(e => e.venue).filter((venue, i, arr) => venue && arr.indexOf(venue) === i);
+    const uniqueGenres = events.map(e => e.genre).filter((genre, i, arr) => genre && genre !== 'Концерт' && arr.indexOf(genre) === i);
+    const uniqueArtists = events.map(e => e.artist).filter((artist, i, arr) => artist && arr.indexOf(artist) === i);
+
+    let message = `Найдено ${events.length} мероприятий по запросу "${originalQuery}".\n\n`;
+    message += '🔍 Уточните поиск:\n\n';
+
+    // Предлагаем даты (первые 4)
+    if (uniqueDates.length > 1) {
+      message += '📅 **По дате:**\n';
+      uniqueDates.slice(0, 4).forEach(date => {
+        message += `• ${date}\n`;
+      });
+      if (uniqueDates.length > 4) {
+        message += `• и ещё ${uniqueDates.length - 4} дат...\n`;
+      }
+      message += '\n';
+    }
+
+    // Предлагаем коллективы (первые 3)
+    if (uniqueArtists.length > 1) {
+      message += '🎭 **По коллективу:**\n';
+      uniqueArtists.slice(0, 3).forEach(artist => {
+        message += `• ${artist}\n`;
+      });
+      if (uniqueArtists.length > 3) {
+        message += `• и ещё ${uniqueArtists.length - 3} коллективов...\n`;
+      }
+      message += '\n';
+    }
+
+    // Предлагаем жанры (первые 3)
+    if (uniqueGenres.length > 1) {
+      message += '🎵 **По жанру:**\n';
+      uniqueGenres.slice(0, 3).forEach(genre => {
+        message += `• ${genre}\n`;
+      });
+      if (uniqueGenres.length > 3) {
+        message += `• и ещё ${uniqueGenres.length - 3} жанров...\n`;
+      }
+      message += '\n';
+    }
+
+    // Предлагаем места (первые 2)
+    if (uniqueVenues.length > 1) {
+      message += '📍 **По месту:**\n';
+      uniqueVenues.slice(0, 2).forEach(venue => {
+        message += `• ${venue}\n`;
+      });
+      if (uniqueVenues.length > 2) {
+        message += `• и ещё ${uniqueVenues.length - 2} мест...\n`;
+      }
+      message += '\n';
+    }
+
+    message += '💡 Напишите или скажите конкретную дату, название коллектива или жанр для уточнения поиска.\n';
+    message += 'Например: "5 июля", "Хоровая капелла", "Джаз"';
+
+    await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+  }
+
+  private async handleRestart(chatId: number) {
+    console.log('Restarting dialog for user:', chatId);
+    
+    // Очищаем контекст пользователя
+    this.userContexts.delete(chatId);
+    
+    // Отправляем приветственное сообщение как при /start
+    const greetings = [
+      '🎭 Добро пожаловать в Хабаровскую краевую филармонию!',
+      '🎼 Здравствуйте! Рад приветствовать Вас в филармонии!',
+      '🎵 Добро пожаловать! Давайте найдем для Вас идеальный концерт!'
+    ];
+    const greeting = greetings[Math.floor(Math.random() * greetings.length)];
+
+    const welcomeMessage = `${greeting}
+
+✨ Ваш персональный консультант по культурным событиям:
+
+🎼 Классическая музыка — симфонические концерты ДВАСО
+🎸 Современные программы — рок, джаз, кроссовер  
+🌟 Семейные события — детские программы и спектакли
+🎯 Пушкинская карта — льготные билеты для молодежи
+
+Найдите свой идеальный вечер в филармонии!
+Напишите жанр или используйте меню ниже ⬇️`;
+
+    const options = {
+      reply_markup: {
+        keyboard: [
+          [{ text: '🎼 Найти концерты' }, { text: '💬 Связаться с нами' }],
+          [{ text: '⏰ Время работы' }, { text: '🏛️ Адрес зала' }],
+          [{ text: '↺ Главное меню' }],
+          [{ text: '🎯 Пушкинская карта' }, { text: '🌟 Для детей' }]
+        ],
+        resize_keyboard: true,
+        one_time_keyboard: false
+      }
+    };
+
+    await this.bot.sendMessage(chatId, welcomeMessage, options);
+    console.log('Dialog restarted successfully for user:', chatId);
+  }
+
+  // Функция для нечеткого поиска коллективов
+  private findBestCollectiveMatch(query: string): string | null {
+    const lowerQuery = query.toLowerCase();
+    
+    // Точные совпадения и близкие варианты
+    const collectiveVariants = {
+      // ОРНИ - русский оркестр народных инструментов
+      'орни': 'русский оркестр',
+      'русский оркестр': 'русский оркестр', 
+      'народный оркестр': 'русский оркестр',
+      'оркестр народных инструментов': 'русский оркестр',
+      'народная музыка': 'русский оркестр',
+      'народные мелодии': 'русский оркестр',
+      'фольклор': 'русский оркестр',
+      'народные инструменты': 'русский оркестр',
+      
+      // ДВАСО - дальневосточный академический симфонический оркестр  
+      'двасо': 'дальневосточный академический симфонический',
+      'дальневосточный': 'дальневосточный академический симфонический',
+      'симфонический': 'дальневосточный академический симфонический',
+      'симфонический оркестр': 'дальневосточный академический симфонический',
+      'академический': 'дальневосточный академический симфонический',
+      'академический оркестр': 'дальневосточный академический симфонический',
+      'дальневосточный академический симфонический оркестр': 'дальневосточный академический симфонический',
+      'дальневосточный симфонический оркестр': 'дальневосточный академический симфонический',
+      'академический симфонический оркестр': 'дальневосточный академический симфонический',
+      'симфония': 'дальневосточный академический симфонический',
+      'симфоническая музыка': 'дальневосточный академический симфонический',
+      'классическая симфония': 'дальневосточный академический симфонический',
+      'большой оркестр': 'дальневосточный академический симфонический',
+      'филармонический оркестр': 'дальневосточный академический симфонический',
+      
+      // Хоровая капелла
+      'хоровая капелла': 'хоровая капелла',
+      'капелла': 'хоровая капелла',
+      'хор': 'хоровая капелла',
+      'хоровая': 'хоровая капелла',
+      
+      // Исполнители
+      'плотникова': 'плотникова',
+      'ирина плотникова': 'плотникова',
+      'глория': 'глория',
+      
+      // Кроссовер и программы (включая неточное распознавание)
+      'кроссовер': 'стиле кроссовер',
+      'кросовер': 'стиле кроссовер',
+      'crossover': 'стиле кроссовер',
+      'красавер': 'стиле кроссовер',
+      'красовер': 'стиле кроссовер',
+      'красэвер': 'стиле кроссовер',
+      'кросавер': 'стиле кроссовер',
+      'кросэвер': 'стиле кроссовер',
+      'красовэр': 'стиле кроссовер',
+      'кроссавер': 'стиле кроссовер',
+      'в стиле кроссовер': 'стиле кроссовер',
+      'стиль кроссовер': 'стиле кроссовер',  
+      'николаева': 'николаева',
+      'юлия николаева': 'николаева',
+      'русу': 'русу',
+      'ирина русу': 'русу'
+    };
+    
+    // Проверяем точные совпадения
+    for (const [variant, canonical] of Object.entries(collectiveVariants)) {
+      if (lowerQuery.includes(variant)) {
+        console.log(`Exact collective match: "${variant}" -> "${canonical}"`);
+        return canonical;
+      }
+    }
+    
+    // Нечеткий поиск для частичных совпадений (более строгий)
+    for (const [variant, canonical] of Object.entries(collectiveVariants)) {
+      const words = variant.split(' ');
+      // Требуем совпадения минимум 2 слов для нечеткого поиска
+      // Исключаем общие слова как "музыка" из нечеткого поиска
+      const excludeWords = ['музыка', 'оркестр'];
+      const significantWords = words.filter(word => word.length > 3 && !excludeWords.includes(word));
+      
+      if (words.length > 1 && significantWords.length > 0) {
+        const matchedWords = significantWords.filter(word => lowerQuery.includes(word));
+        // Для нечеткого поиска требуем 2+ значимых слова или 50%+ совпадений
+        if (matchedWords.length >= 2 || (matchedWords.length / significantWords.length) >= 0.5) {
+          console.log(`Fuzzy collective match: "${variant}" -> "${canonical}" (matched words: ${matchedWords.join(', ')})`);
+          return canonical;
+        }
+      }
+    }
+    
+    return null;
+  }
+
+  private expandQueryWithSynonyms(query: string): string {
+    // Сначала проверяем коллективы с нечетким поиском
+    const collectiveMatch = this.findBestCollectiveMatch(query);
+    if (collectiveMatch) {
+      return collectiveMatch;
+    }
+    
+    // Простая система синонимов без дублирующих ключей
+    const synonyms = new Map([
+      // Временные запросы  
+      ['сегодня концерт', 'сегодня'],
+      ['завтра концерт', 'завтра'],
+      ['на выходных', 'выходные'],
+      ['в выходные', 'выходные'],
+      
+      // Билетные фразы для составных запросов
+      ['купить билет', 'билеты'],
+      ['заказать билет', 'билеты'],
+      ['цена билета', 'билеты'],
+      ['стоимость билетов', 'билеты'],
+      
+      // Поисковые фразы
+      ['найти концерт', 'поиск'],
+      ['что есть', 'поиск'],
+      ['что идет', 'поиск'],
+      ['посмотреть программу', 'программа'],
+      ['узнать расписание', 'расписание'],
+      
+      // Детские
+      ['детские мероприятия', 'детские'],
+      ['для детей', 'детские'],
+      ['детское', 'детские'],
+      
+      // Рок музыка и поджанры
+      ['рок музыка', 'рок'],
+      ['рок-музыка', 'рок'],
+      ['роковая музыка', 'рок'],
+      ['рок концерт', 'рок'],
+      ['рок-концерт', 'рок'],
+      ['рок-группа', 'рок'],
+      ['рок-хиты', 'рок'],
+      ['классика рока', 'рок'],
+      ['рок классика', 'рок'],
+      ['металл', 'рок'],
+      ['метал', 'рок'],
+      ['металлика', 'рок'],
+      ['металлика концерт', 'рок'],
+      ['хэви метал', 'рок'],
+      ['heavy metal', 'рок'],
+      ['хард рок', 'рок'],
+      ['hard rock', 'рок'],
+      ['панк', 'рок'],
+      ['панк-рок', 'рок'],
+      ['punk', 'рок'],
+      ['альтернатива', 'рок'],
+      ['alternative', 'рок'],
+      ['гранж', 'рок'],
+      ['grunge', 'рок'],
+      ['поп-рок', 'рок'],
+      ['pop rock', 'рок'],
+      ['queen', 'рок'],
+      ['квин', 'рок'],
+      ['битлз', 'рок'],
+      ['beatles', 'рок'],
+      ['нирвана', 'рок'],
+      ['nirvana', 'рок'],
+      ['рамштайн', 'рок'],
+      ['rammstein', 'рок'],
+      ['бон джови', 'рок'],
+      ['bon jovi', 'рок'],
+      ['лед зеппелин', 'рок'],
+      ['led zeppelin', 'рок'],
+      ['роллинг стоунз', 'рок'],
+      ['rolling stones', 'рок'],
+      ['король и шут', 'рок'],
+      ['дискотека 90-х', 'рок'],
+      ['дискотека девяностых', 'рок'],
+      ['90-е', 'рок'],
+      ['девяностые', 'рок'],
+      
+      // Джаз и поджанры
+      ['джаз музыка', 'джаз'],
+      ['джазовая музыка', 'джаз'],
+      ['джазовый концерт', 'джаз'],
+      ['джаз-концерт', 'джаз'],
+      ['джазовые стандарты', 'джаз'],
+      ['джаз-группа', 'джаз'],
+      ['джаз-ансамбль', 'джаз'],
+      ['джаз-оркестр', 'джаз'],
+      ['блюз', 'джаз'],
+      ['блюзовая музыка', 'джаз'],
+      ['blues', 'джаз'],
+      ['свинг', 'джаз'],
+      ['swing', 'джаз'],
+      ['бибоп', 'джаз'],
+      ['bebop', 'джаз'],
+      ['фьюжн', 'джаз'],
+      ['fusion', 'джаз'],
+      ['смут джаз', 'джаз'],
+      ['smooth jazz', 'джаз'],
+      ['кул джаз', 'джаз'],
+      ['cool jazz', 'джаз'],
+      ['хард боп', 'джаз'],
+      ['hard bop', 'джаз'],
+      ['модерн джаз', 'джаз'],
+      ['modern jazz', 'джаз'],
+      ['фри джаз', 'джаз'],
+      ['free jazz', 'джаз'],
+      ['латин джаз', 'джаз'],
+      ['latin jazz', 'джаз'],
+      ['афро джаз', 'джаз'],
+      ['afro jazz', 'джаз'],
+      ['соул', 'джаз'],
+      ['soul', 'джаз'],
+      ['фанк', 'джаз'],
+      ['funk', 'джаз'],
+      ['джазовая импровизация', 'джаз'],
+      ['джазовый вокал', 'джаз'],
+      ['инструментальный джаз', 'джаз'],
+      
+      // Другие жанры
+      ['классическая музыка', 'классическая'],
+      ['камерная музыка', 'камерная'],
+      ['хоровая музыка', 'хоровая'],
+      ['поп музыка', 'поп'],
+      ['популярная музыка', 'поп'],
+      ['эстрада', 'поп'],
+      ['эстрадная музыка', 'поп'],
+      
+      // Кроссовер и его вариации (включая неточное распознавание речи)
+      ['кроссовер', 'кроссовер'],
+      ['кросовер', 'кроссовер'],
+      ['кроссовэр', 'кроссовер'],
+      ['кросовэр', 'кроссовер'],
+      ['crossover', 'кроссовер'],
+      ['кросс овер', 'кроссовер'],
+      ['кросс-овер', 'кроссовер'],
+      ['красавер', 'кроссовер'],  // неточное распознавание
+      ['красовер', 'кроссовер'],  // неточное распознавание
+      ['красэвер', 'кроссовер'],  // неточное распознавание
+      ['кросавер', 'кроссовер'],  // неточное распознавание
+      ['кросэвер', 'кроссовер'],  // неточное распознавание
+      ['красовэр', 'кроссовер'],  // неточное распознавание
+      ['кроссавер', 'кроссовер'], // неточное распознавание
+      ['в стиле кроссовер', 'кроссовер'],
+      ['стиль кроссовер', 'кроссовер'],
+      ['кроссовер стиль', 'кроссовер'],
+      ['смешанный стиль', 'кроссовер'],
+      ['фьюжн стиль', 'кроссовер'],
+      ['современная аранжировка', 'кроссовер'],
+      ['народные инструменты современно', 'кроссовер']
+    ]);
+
+    let expandedQuery = query.toLowerCase().trim();
+    
+    // Применяем синонимы с новой Map структурой
+    for (const [key, value] of synonyms) {
+      if (expandedQuery.includes(key)) {
+        expandedQuery = expandedQuery.replace(new RegExp(key, 'gi'), value);
+        console.log(`Synonym applied: "${key}" -> "${value}"`);
+        break; // Применяем только первый найденный синоним
+      }
+    }
+    
+    return expandedQuery;
+  }
+
+  // Методы для обработки голосовых сообщений
+  private async handleVoiceMessage(msg: TelegramBot.Message) {
+    const chatId = msg.chat.id;
+    
+    // Сохраняем ID пользователя
+    this.userIds.add(chatId);
+
+    try {
+      await this.bot.sendMessage(chatId, '🎤 Обрабатываю голосовое сообщение...');
+
+      if (!msg.voice) {
+        await this.bot.sendMessage(chatId, 'Ошибка: голосовое сообщение не найдено');
+        return;
+      }
+
+      // Получаем ссылку на файл
+      const fileLink = await this.bot.getFileLink(msg.voice.file_id);
+      console.log('Voice file link:', fileLink);
+
+      // Скачиваем аудио файл
+      const audioBuffer = await this.downloadFile(fileLink);
+      console.log('Downloaded voice message, size:', audioBuffer.length);
+
+      // Распознаем речь
+      const transcribedText = await voiceHandler.transcribeAudio(audioBuffer);
+      console.log('Transcribed text:', transcribedText);
+
+      if (!transcribedText.trim()) {
+        await this.bot.sendMessage(chatId, 'Не удалось распознать речь. Попробуйте говорить четче, скажите заново или напишите текстом.');
+        return;
+      }
+
+      // Специальная обработка для основных команд бота
+      const lowerText = transcribedText.toLowerCase();
+      
+      // Детские мероприятия
+      const childrenKeywords = ['детские', 'детям', 'детей', 'малыши', 'дошкольники', 'школьники', 'ребенок', 'детское', 'детские мероприятия', 'детские концерты'];
+      if (childrenKeywords.some(keyword => lowerText.includes(keyword))) {
+        console.log('Children event detected in voice, redirecting to children button');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        await this.handleChildrenEvents(chatId);
+        return;
+      }
+      
+      // Пушкинская карта
+      const pushkinKeywords = ['пушкинская карта', 'пушкинская', 'карта', 'пушкин', 'молодежная карта', 'льготные билеты'];
+      if (pushkinKeywords.some(keyword => lowerText.includes(keyword))) {
+        console.log('Pushkin card detected in voice, redirecting to Pushkin button');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        await this.handlePushkinCard(chatId);
+        return;
+      }
+      
+      // Проверяем составные запросы с билетами - передаем сразу в поиск
+      const ticketKeywords = ['билеты', 'касса', 'продажа билетов', 'купить билеты', 'заказать билеты', 'стоимость билетов', 'цена билетов', 'цены', 'сколько стоит'];
+      const timeKeywords = ['сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'утром', 'днем', 'вечером', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+      const placeKeywords = ['филармония', 'зал', 'сцена', 'концертный зал', 'где', 'место'];
+      const artistKeywords = ['орни', 'двасо', 'хор', 'капелла', 'оркестр', 'плотникова', 'глория', 'николаева', 'русу'];
+      
+      const hasTickets = ticketKeywords.some(keyword => lowerText.includes(keyword));
+      const hasTimeOrPlace = timeKeywords.some(keyword => lowerText.includes(keyword)) || 
+                            placeKeywords.some(keyword => lowerText.includes(keyword)) ||
+                            artistKeywords.some(keyword => lowerText.includes(keyword));
+      
+      if (hasTickets && hasTimeOrPlace) {
+        console.log('Composite query detected: tickets + search criteria, prioritizing search');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        // Передаем управление основному обработчику текста для поиска
+        const fakeTextMessage = {
+          chat: { id: chatId },
+          text: transcribedText,
+          message_id: msg.message_id || 0,
+          date: msg.date || Math.floor(Date.now() / 1000)
+        };
+        await this.handleTextMessage(fakeTextMessage as TelegramBot.Message);
+        return;
+      } else if (hasTickets) {
+        console.log('Tickets detected in voice, redirecting to search');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        // Передаем управление основному обработчику текста для поиска
+        const fakeTextMessage = {
+          chat: { id: chatId },
+          text: transcribedText,
+          message_id: msg.message_id || 0,
+          date: msg.date || Math.floor(Date.now() / 1000)
+        };
+        await this.handleTextMessage(fakeTextMessage as TelegramBot.Message);
+        return;
+      }
+      
+      // Контакты
+      const contactKeywords = ['контакты', 'телефон', 'номер телефона', 'как связаться', 'связаться'];
+      if (contactKeywords.some(keyword => lowerText.includes(keyword))) {
+        console.log('Contacts detected in voice, redirecting to contacts');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        await this.handleContactsAndInfo(chatId);
+        return;
+      }
+      
+      // Адрес
+      const addressKeywords = ['адрес', 'где находится', 'как добраться', 'местоположение', 'расположение'];
+      if (addressKeywords.some(keyword => lowerText.includes(keyword))) {
+        console.log('Address detected in voice, redirecting to address');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        await this.handleAddress(chatId);
+        return;
+      }
+      
+      // Время работы
+      const scheduleKeywords = ['время работы', 'расписание', 'график работы', 'режим работы', 'когда работает', 'часы работы'];
+      if (scheduleKeywords.some(keyword => lowerText.includes(keyword))) {
+        console.log('Schedule detected in voice, redirecting to working hours');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        await this.handleWorkingHours(chatId);
+        return;
+      }
+
+      // Отправляем результат распознавания
+      await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+
+      // Обрабатываем как обычное текстовое сообщение
+      const fakeTextMessage = { ...msg, text: transcribedText };
+      await this.handleTextMessage(fakeTextMessage as TelegramBot.Message);
+
+    } catch (error) {
+      console.error('Error processing voice message:', error);
+      await this.bot.sendMessage(chatId, 
+        'Произошла ошибка при обработке голосового сообщения. Попробуйте еще раз, скажите заново или напишите текстом.');
+    }
+  }
+
+  private async handleVideoNoteMessage(msg: TelegramBot.Message) {
+    const chatId = msg.chat.id;
+    
+    // Сохраняем ID пользователя
+    this.userIds.add(chatId);
+
+    try {
+      await this.bot.sendMessage(chatId, '🎥 Обрабатываю видео сообщение...');
+
+      if (!msg.video_note) {
+        await this.bot.sendMessage(chatId, 'Ошибка: видео сообщение не найдено');
+        return;
+      }
+
+      // Получаем ссылку на файл
+      const fileLink = await this.bot.getFileLink(msg.video_note.file_id);
+      console.log('Video note file link:', fileLink);
+
+      // Скачиваем видео файл
+      const videoBuffer = await this.downloadFile(fileLink);
+      console.log('Downloaded video note, size:', videoBuffer.length);
+
+      // Извлекаем аудио и распознаем речь
+      const transcribedText = await voiceHandler.transcribeAudio(videoBuffer);
+      console.log('Transcribed text from video:', transcribedText);
+
+      if (!transcribedText.trim()) {
+        await this.bot.sendMessage(chatId, 'Не удалось распознать речь из видео. Попробуйте говорить четче, скажите заново или напишите текстом.');
+        return;
+      }
+
+      // Отправляем результат распознавания
+      await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+
+      // Обрабатываем как обычное текстовое сообщение
+      const fakeTextMessage = { ...msg, text: transcribedText };
+      await this.handleTextMessage(fakeTextMessage as TelegramBot.Message);
+
+    } catch (error) {
+      console.error('Error processing video note:', error);
+      await this.bot.sendMessage(chatId, 
+        'Произошла ошибка при обработке видео сообщения. Попробуйте еще раз, скажите заново или напишите текстом.');
+    }
+  }
+
+  private async downloadFile(fileUrl: string): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      
+      https.get(fileUrl, (response) => {
+        response.on('data', (chunk) => {
+          chunks.push(chunk);
+        });
+        
+        response.on('end', () => {
+          const buffer = Buffer.concat(chunks);
+          resolve(buffer);
+        });
+        
+        response.on('error', (error) => {
+          reject(error);
+        });
+      }).on('error', (error) => {
+        reject(error);
+      });
+    });
+  }
+
+  // Админские методы
+  private async handleAdminBroadcast(adminChatId: number, message: string) {
+    if (!message.trim()) {
+      await this.bot.sendMessage(adminChatId, 
+        'Использование: /admin_broadcast <сообщение>\n\nПример:\n/admin_broadcast 🔧 Бот временно на техническом обслуживании. Вернемся через час!');
+      return;
+    }
+
+    const userCount = this.userIds.size;
+    let successCount = 0;
+    let failCount = 0;
+
+    await this.bot.sendMessage(adminChatId, `📢 Начинаю рассылку сообщения ${userCount} пользователям...`);
+
+    for (const userId of Array.from(this.userIds)) {
+      try {
+        await this.bot.sendMessage(userId, `📢 **Объявление администрации:**\n\n${message}`, 
+          { parse_mode: 'Markdown' });
+        successCount++;
+        
+        // Небольшая задержка между сообщениями
+        await new Promise(resolve => setTimeout(resolve, 100));
+      } catch (error) {
+        console.error(`Failed to send broadcast to user ${userId}:`, error);
+        failCount++;
+      }
+    }
+
+    await this.bot.sendMessage(adminChatId, 
+      `✅ Рассылка завершена!\n\n📊 Статистика:\n• Успешно: ${successCount}\n• Ошибок: ${failCount}\n• Всего пользователей: ${userCount}`);
+  }
+
+  private async handleAdminStats(adminChatId: number) {
+    const totalUsers = this.userIds.size;
+    const activeContexts = this.userContexts.size;
+    
+    const stats = `📊 **Статистика бота:**
+
+👥 Всего пользователей: ${totalUsers}
+💬 Активных диалогов: ${activeContexts}
+🤖 Статус: Работает
+⏰ Время работы: ${new Date().toLocaleString('ru-RU')}
+
+📝 **Админские команды:**
+/admin_broadcast <текст> - Рассылка всем
+/admin_stats - Статистика
+/admin_maintenance_on - Режим техобслуживания
+/admin_maintenance_off - Отключить техобслуживание`;
+
+    await this.bot.sendMessage(adminChatId, stats, { parse_mode: 'Markdown' });
+  }
+
+  private async handleMaintenanceMode(adminChatId: number, enabled: boolean) {
+    const message = enabled 
+      ? '🔧 **Технические работы**\n\n⚠️ Бот временно находится на техническом обслуживании.\n\nМы работаем над улучшением сервиса и скоро вернемся!\n\n📞 По срочным вопросам: +7 (4212) 31-63-68'
+      : '✅ **Техническое обслуживание завершено**\n\nБот снова в строю! Спасибо за ожидание.\n\n🎵 Теперь вы можете искать концерты и получать всю необходимую информацию.';
+
+    const userCount = this.userIds.size;
+    let successCount = 0;
+
+    await this.bot.sendMessage(adminChatId, 
+      `${enabled ? '🔧' : '✅'} Отправляю уведомление о ${enabled ? 'начале' : 'завершении'} технических работ ${userCount} пользователям...`);
+
+    for (const userId of Array.from(this.userIds)) {
+      try {
+        await this.bot.sendMessage(userId, message, { parse_mode: 'Markdown' });
+        successCount++;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      } catch (error) {
+        console.error(`Failed to send maintenance message to user ${userId}:`, error);
+      }
+    }
+
+    await this.bot.sendMessage(adminChatId, 
+      `✅ Уведомление отправлено!\n\n📊 Отправлено: ${successCount}/${userCount}`);
+  }
+
+
+}
+
+export const telegramBot = new PhilharmonicTelegramBot();

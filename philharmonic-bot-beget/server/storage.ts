@@ -1,0 +1,351 @@
+import { events, messages, contacts, type Event, type InsertEvent, type Message, type InsertMessage, type Contact, type InsertContact } from "@shared/schema";
+import { googleSheetsService } from "./google-sheets";
+
+export interface IStorage {
+  // Events
+  getEvent(id: number): Promise<Event | undefined>;
+  getAllEvents(): Promise<Event[]>;
+  createEvent(event: InsertEvent): Promise<Event>;
+  refreshEventsFromGoogleSheets(): Promise<void>;
+  searchEvents(query: string, filters?: {
+    genre?: string;
+    venue?: string;
+    priceMax?: number;
+    date?: string;
+    timeOfDay?: 'day' | 'evening' | 'morning';
+    audienceType?: 'kids' | 'family' | 'adult';
+    hall?: string;
+  }): Promise<Event[]>;
+  
+  // Messages
+  getMessage(id: number): Promise<Message | undefined>;
+  getAllMessages(): Promise<Message[]>;
+  createMessage(message: InsertMessage): Promise<Message>;
+  
+  // Contacts
+  getContact(id: number): Promise<Contact | undefined>;
+  createContact(contact: InsertContact): Promise<Contact>;
+  getContactByEmail(email: string): Promise<Contact | undefined>;
+}
+
+export class MemStorage implements IStorage {
+  private events: Map<number, Event>;
+  private messages: Map<number, Message>;
+  private contacts: Map<number, Contact>;
+  private currentEventId: number;
+  private currentMessageId: number;
+  private currentContactId: number;
+
+  constructor() {
+    this.events = new Map();
+    this.messages = new Map();
+    this.contacts = new Map();
+    this.currentEventId = 1;
+    this.currentMessageId = 1;
+    this.currentContactId = 1;
+    
+    // Initialize with Google Sheets data
+    this.initializeEventsFromGoogleSheets();
+  }
+
+  private async initializeEventsFromGoogleSheets() {
+    try {
+      console.log('Initializing events from Google Sheets...');
+      await this.refreshEventsFromGoogleSheets();
+    } catch (error) {
+      console.error('Failed to initialize events from Google Sheets:', error);
+      console.log('Falling back to sample events...');
+      this.initializeSampleEvents();
+    }
+  }
+
+  private initializeSampleEvents() {
+    const sampleEvents: InsertEvent[] = [
+      {
+        title: "Джазовый вечер с квартетом \"Северная звезда\"",
+        artist: "Квартет \"Северная звезда\"",
+        date: "2025-01-15",
+        time: "19:00",
+        venue: "Большой зал",
+        description: "Вечер джазовых стандартов в исполнении лучших музыкантов города. Программа включает композиции Дюка Эллингтона и Майлза Дэвиса.",
+        priceRange: "от 800 до 2500 руб.",
+        ageRestriction: "12+",
+        genre: "джаз",
+        ticketUrl: "https://philharmonic-khv.ru/tickets/jazz-evening-1",
+        featured: true,
+      },
+      {
+        title: "Блюз и джаз вечер с Анной Морозовой",
+        artist: "Анна Морозова",
+        date: "2025-01-17",
+        time: "20:00",
+        venue: "Камерный зал",
+        description: "Интимная атмосфера камерного зала и проникновенное исполнение блюзовых композиций известной джазовой певицы.",
+        priceRange: "от 1200 до 3000 руб.",
+        ageRestriction: "16+",
+        genre: "джаз",
+        ticketUrl: "https://philharmonic-khv.ru/tickets/blues-evening-1",
+      },
+      {
+        title: "Симфонический концерт \"Времена года\"",
+        artist: "Хабаровский симфонический оркестр",
+        date: "2025-01-20",
+        time: "19:00",
+        venue: "Большой зал",
+        description: "Классическая программа с произведениями Вивальди и Чайковского в исполнении симфонического оркестра.",
+        priceRange: "от 600 до 2000 руб.",
+        ageRestriction: "6+",
+        genre: "классика",
+        ticketUrl: "https://philharmonic-khv.ru/tickets/symphony-seasons",
+      },
+      {
+        title: "Детский музыкальный спектакль \"Золушка\"",
+        artist: "Детский театр музыки",
+        date: "2025-01-22",
+        time: "15:00",
+        venue: "Малый зал",
+        description: "Волшебная история о Золушке в музыкальном исполнении. Интерактивный спектакль для всей семьи.",
+        priceRange: "от 400 до 800 руб.",
+        ageRestriction: "3+",
+        genre: "детские",
+        ticketUrl: "https://philharmonic-khv.ru/tickets/cinderella",
+      },
+      {
+        title: "Фольклорный ансамбль \"Русские традиции\"",
+        artist: "Ансамбль \"Русские традиции\"",
+        date: "2025-01-25",
+        time: "18:30",
+        venue: "Камерный зал",
+        description: "Концерт русской народной музыки с традиционными инструментами и песнями разных регионов России.",
+        priceRange: "от 500 до 1500 руб.",
+        ageRestriction: "0+",
+        genre: "фолк",
+        ticketUrl: "https://philharmonic-khv.ru/tickets/folk-traditions",
+      }
+    ];
+
+    sampleEvents.forEach(event => {
+      this.createEvent(event);
+    });
+  }
+
+  async refreshEventsFromGoogleSheets(): Promise<void> {
+    try {
+      console.log('Refreshing events from Google Sheets...');
+      const sheetsEvents = await googleSheetsService.fetchEvents();
+      
+      // Clear existing events
+      this.events.clear();
+      this.currentEventId = 1;
+      
+      // Add events from Google Sheets
+      sheetsEvents.forEach(event => {
+        this.events.set(event.id, event);
+        if (event.id >= this.currentEventId) {
+          this.currentEventId = event.id + 1;
+        }
+      });
+      
+      console.log(`Successfully loaded ${sheetsEvents.length} events from Google Sheets`);
+    } catch (error) {
+      console.error('Error refreshing events from Google Sheets:', error);
+      throw error;
+    }
+  }
+
+  // Events
+  async getEvent(id: number): Promise<Event | undefined> {
+    return this.events.get(id);
+  }
+
+  async getAllEvents(): Promise<Event[]> {
+    return Array.from(this.events.values());
+  }
+
+  async createEvent(insertEvent: InsertEvent): Promise<Event> {
+    const id = this.currentEventId++;
+    const event: Event = { 
+      ...insertEvent, 
+      id,
+      imageUrl: insertEvent.imageUrl || null,
+      featured: insertEvent.featured !== undefined ? insertEvent.featured : false
+    };
+    this.events.set(id, event);
+    return event;
+  }
+
+  async searchEvents(query: string, filters?: {
+    genre?: string;
+    venue?: string;
+    priceMax?: number;
+    date?: string;
+    timeOfDay?: 'day' | 'evening' | 'morning';
+    audienceType?: 'kids' | 'family' | 'adult';
+    hall?: string;
+  }): Promise<Event[]> {
+
+    const allEvents = Array.from(this.events.values());
+    const queryLower = query.toLowerCase();
+    
+    return allEvents.filter(event => {
+      // Text search
+      const matchesQuery = !query || 
+        event.title.toLowerCase().includes(queryLower) ||
+        event.artist.toLowerCase().includes(queryLower) ||
+        event.description.toLowerCase().includes(queryLower) ||
+        event.genre.toLowerCase().includes(queryLower);
+      
+      // Genre filter
+      const matchesGenre = !filters?.genre || 
+        event.genre.toLowerCase().includes(filters.genre.toLowerCase());
+      
+      // Venue filter
+      const matchesVenue = !filters?.venue || 
+        event.venue.toLowerCase().includes(filters.venue.toLowerCase());
+      
+      // Date filter (now supports multiple dates separated by |)
+      const matchesDate = !filters?.date || (() => {
+        // Проверяем, что у события есть дата
+        if (!event.date || typeof event.date !== 'string') {
+          return false;
+        }
+        
+        // Функция для парсинга русских дат вида "2 июля 2025" или "03 июля 2025"
+        const parseRussianDate = (dateStr: string): string | null => {
+          const months: { [key: string]: string } = {
+            'января': '01', 'февраля': '02', 'марта': '03', 'апреля': '04',
+            'мая': '05', 'июня': '06', 'июля': '07', 'августа': '08',
+            'сентября': '09', 'октября': '10', 'ноября': '11', 'декабря': '12'
+          };
+          
+          const parts = dateStr.toLowerCase().trim().split(' ');
+          if (parts.length >= 2) {
+            const day = parts[0].replace(/\D/g, ''); // Убираем все нецифровые символы
+            const month = months[parts[1]];
+            if (day && month) {
+              return `${day.padStart(2, '0')}.${month}`;
+            }
+          }
+          return null;
+        };
+        
+        const eventDateFormatted = parseRussianDate(event.date);
+        if (!eventDateFormatted) {
+          return false;
+        }
+        
+        if (filters.date.includes('|')) {
+          const dates = filters.date.split('|');
+          return dates.some(date => eventDateFormatted === date);
+        } else {
+          return eventDateFormatted === filters.date;
+        }
+      })();
+      
+      // Time of day filter
+      const matchesTimeOfDay = !filters?.timeOfDay || (() => {
+        if (!event.time || typeof event.time !== 'string') {
+          return true; // Если времени нет, пропускаем фильтр
+        }
+        const timeParts = event.time.split(':');
+        if (timeParts.length === 0 || !timeParts[0]) {
+          return true;
+        }
+        const eventTime = parseInt(timeParts[0]);
+        if (isNaN(eventTime)) {
+          return true;
+        }
+        
+        if (filters.timeOfDay === 'morning') {
+          return eventTime >= 8 && eventTime < 12; // 08:00 - 11:59
+        } else if (filters.timeOfDay === 'day') {
+          return eventTime >= 12 && eventTime < 17; // 12:00 - 16:59
+        } else if (filters.timeOfDay === 'evening') {
+          return eventTime >= 17 && eventTime <= 23; // 17:00 - 23:00
+        }
+        return true;
+      })();
+      
+      // Audience type filter
+      const matchesAudienceType = !filters?.audienceType || (() => {
+        const title = event.title.toLowerCase();
+        const genre = event.genre.toLowerCase();
+        const description = event.description.toLowerCase();
+        const ageRestriction = event.ageRestriction?.toLowerCase() || '';
+        
+        if (filters.audienceType === 'kids') {
+          return genre.includes('детск') || 
+                 title.includes('детск') || 
+                 description.includes('детск') ||
+                 ageRestriction.includes('0+') ||
+                 ageRestriction.includes('3+') ||
+                 ageRestriction.includes('6+');
+        } else if (filters.audienceType === 'family') {
+          return !ageRestriction.includes('18+') && 
+                 !ageRestriction.includes('21+') &&
+                 (ageRestriction.includes('0+') || 
+                  ageRestriction.includes('6+') || 
+                  ageRestriction.includes('12+') ||
+                  title.includes('семейн') ||
+                  description.includes('семейн'));
+        }
+        return true;
+      })();
+      
+      // Price filter (basic implementation)
+      const matchesPrice = !filters?.priceMax || true; // Simplified for now
+      
+      // Hall filter
+      const matchesHall = !filters?.hall || 
+        event.venue.toLowerCase().includes(filters.hall.toLowerCase());
+      
+      return matchesQuery && matchesGenre && matchesVenue && matchesDate && matchesTimeOfDay && matchesAudienceType && matchesPrice && matchesHall;
+    });
+  }
+
+  // Messages
+  async getMessage(id: number): Promise<Message | undefined> {
+    return this.messages.get(id);
+  }
+
+  async getAllMessages(): Promise<Message[]> {
+    return Array.from(this.messages.values());
+  }
+
+  async createMessage(insertMessage: InsertMessage): Promise<Message> {
+    const id = this.currentMessageId++;
+    const message: Message = { 
+      ...insertMessage, 
+      id, 
+      timestamp: new Date() 
+    };
+    this.messages.set(id, message);
+    return message;
+  }
+
+  // Contacts
+  async getContact(id: number): Promise<Contact | undefined> {
+    return this.contacts.get(id);
+  }
+
+  async createContact(insertContact: InsertContact): Promise<Contact> {
+    const id = this.currentContactId++;
+    const contact: Contact = { 
+      ...insertContact, 
+      id, 
+      phone: insertContact.phone || null,
+      subscribed: insertContact.subscribed !== undefined ? insertContact.subscribed : true,
+      createdAt: new Date() 
+    };
+    this.contacts.set(id, contact);
+    return contact;
+  }
+
+  async getContactByEmail(email: string): Promise<Contact | undefined> {
+    return Array.from(this.contacts.values()).find(
+      (contact) => contact.email === email
+    );
+  }
+}
+
+export const storage = new MemStorage();
