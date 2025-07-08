@@ -69,24 +69,31 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
 
   const chatMutation = useMutation({
     mutationFn: async (userMessage: string) => {
+      console.log('🔍 Processing message:', userMessage);
+      
       // Сначала проверяем FAQ
       const faqResponse = checkForFAQKeywords(userMessage);
       if (faqResponse) {
+        console.log('📝 FAQ response found');
         return { response: faqResponse, events: [] };
       }
       
+      console.log('🌐 Making API request...');
       // Если не FAQ, то ищем события
       const response = await apiRequest("POST", "/api/events/search", { 
         query: userMessage, 
         filters: {}
       });
       const events = await response.json();
+      console.log('📊 API response:', events.length, 'events found');
       
       // Генерируем ответ с учетом найденных событий
       const botResponse = generateBotResponse(userMessage, events);
+      console.log('🤖 Bot response:', botResponse);
       return { response: botResponse, events };
     },
     onSuccess: (data) => {
+      console.log('✅ Chat search successful:', data);
       const botMessage: ChatMessage = {
         id: Date.now().toString(),
         content: data.response,
@@ -94,7 +101,25 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
         timestamp: new Date(),
         events: data.events || [],
       };
-      setChatMessages(prev => [...prev, botMessage]);
+      // Убираем сообщение о загрузке и добавляем результат
+      setChatMessages(prev => {
+        const filtered = prev.filter(msg => !msg.id.startsWith('loading-'));
+        return [...filtered, botMessage];
+      });
+    },
+    onError: (error) => {
+      console.error('❌ Chat search failed:', error);
+      const errorMessage: ChatMessage = {
+        id: Date.now().toString(),
+        content: `❌ Произошла ошибка при поиске: ${error.message}. Попробуйте еще раз или обратитесь к оператору по телефону +7 (4212) 32-93-11`,
+        isBot: true,
+        timestamp: new Date(),
+      };
+      // Убираем сообщение о загрузке и добавляем ошибку
+      setChatMessages(prev => {
+        const filtered = prev.filter(msg => !msg.id.startsWith('loading-'));
+        return [...filtered, errorMessage];
+      });
     },
   });
 
@@ -137,6 +162,7 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
   const handleSendMessage = () => {
     if (!message.trim()) return;
 
+    console.log('📱 Sending message:', message);
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
       content: message,
@@ -145,6 +171,17 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
     };
 
     setChatMessages(prev => [...prev, userMessage]);
+    console.log('🔄 Starting chat mutation...');
+    
+    // Добавляем сообщение о загрузке
+    const loadingMessage: ChatMessage = {
+      id: 'loading-' + Date.now().toString(),
+      content: '🔍 Ищу информацию...',
+      isBot: true,
+      timestamp: new Date(),
+    };
+    setChatMessages(prev => [...prev, loadingMessage]);
+    
     chatMutation.mutate(message);
     setMessage("");
   };
@@ -380,7 +417,11 @@ export function ChatInterface({ onShowContact, onShowNewsletter }: ChatInterface
             className="bg-blue-500 hover:bg-blue-600 rounded-full"
             size="icon"
           >
-            <Send className="w-5 h-5" />
+            {chatMutation.isPending ? (
+              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+            ) : (
+              <Send className="w-5 h-5" />
+            )}
           </Button>
         </div>
       </div>
