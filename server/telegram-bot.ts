@@ -1,3 +1,7 @@
+// Загрузка переменных окружения в начале файла
+import * as dotenv from 'dotenv';
+dotenv.config();
+
 import TelegramBot from 'node-telegram-bot-api';
 import { storage } from './storage';
 import { FAQ_RESPONSES, generateContactResponse, findBestResponse } from './knowledge-base';
@@ -510,10 +514,18 @@ export class PhilharmonicTelegramBot {
 
   constructor() {
     console.log('Initializing Telegram bot...');
+    console.log('DISABLE_LOCAL_BOT environment variable:', process.env.DISABLE_LOCAL_BOT);
     
     // Проверка на отключение локального бота
     if (process.env.DISABLE_LOCAL_BOT === 'true') {
       console.log('❌ Local bot COMPLETELY DISABLED via DISABLE_LOCAL_BOT environment variable');
+      this.bot = null;
+      return;
+    }
+    
+    // Если нет токена, тоже не запускаем бота
+    if (!TELEGRAM_TOKEN) {
+      console.log('❌ No TELEGRAM_BOT_TOKEN provided, bot disabled');
       this.bot = null;
       return;
     }
