@@ -367,6 +367,8 @@ Changelog:
   - Genre searches now prioritize genre field over title/description for more accurate results  
   - Fixed "рок" search to return only relevant rock music events (1 event) instead of all events containing "рок"
   - Applied improved search logic to all search types while maintaining cascading refinement for >3 results
+  - Fixed cascading refinement execution order - now triggers before bot response generation
+  - Corrected cascading system to properly show clarification questions instead of event cards
 ```
 
 ## User Preferences

@@ -1111,6 +1111,13 @@ export class PhilharmonicTelegramBot {
           }
         }
         
+        // Применяем каскадную систему для любого количества событий больше 3
+        if (events.length > 3) {
+          console.log(`Applying cascading refinement for ${events.length} events`);
+          await this.sendRefinementSuggestion(chatId, events, userText);
+          return;
+        }
+
         const botResponse = generateBotResponse(userText, events);
         console.log('Bot response generated:', botResponse);
 
@@ -1127,13 +1134,6 @@ export class PhilharmonicTelegramBot {
         // } catch (voiceError) {
         //   console.log('Voice response not available:', (voiceError as Error).message);
         // }
-
-        // Применяем каскадную систему для любого количества событий больше 3
-        if (events.length > 3) {
-          console.log(`Applying cascading refinement for ${events.length} events`);
-          await this.sendRefinementSuggestion(chatId, events, userText);
-          return;
-        }
         
         // Отправка карточек событий
         if (events.length > 0) {
