@@ -536,6 +536,14 @@ Changelog:
   - System now properly compiles events matching both conditions instead of showing unfiltered results
   - Fixed logic where "Сентябрь" → "🌟 Для детей" now correctly shows children events from September only
   - Improved handling of month-specific filtering within specialized event categories
+- July 09, 2025. Implemented comprehensive event sorting by date and time for proper chronological display
+  - Created sortEventsByDateTime() function that parses Russian date format ("27 августа 2025") and time formats
+  - Added proper time parsing for formats like "12:00" and "12ч" to sort events within the same day
+  - Applied sorting to all event display locations: cascading dialogs, special categories, and search results
+  - Children's concerts at 12:00 now display in correct chronological order as requested
+  - Enhanced children events button to combine results from both "Детские концерты" sheet and main repertoire
+  - Added duplicate removal by title and date for unified children events display
+  - System now shows events sorted by date first, then by time of day for optimal user experience
 - July 09, 2025. Implemented comprehensive complex query processing for multi-condition searches
   - Added intelligent detection of complex queries combining collective/ensemble names with additional conditions
   - Implemented proper handling of "коллектив + детские мероприятия" queries (e.g., "Симфонический для детей")

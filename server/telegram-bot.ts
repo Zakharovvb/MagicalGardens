@@ -1087,7 +1087,8 @@ export class PhilharmonicTelegramBot {
               let message = `🎭 **Найденные мероприятия в ${monthsText}:**\n\n`;
               await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
               
-              for (const event of filteredEvents) {
+              const sortedEvents = this.sortEventsByDateTime(filteredEvents);
+              for (const event of sortedEvents) {
                 await this.sendEventCard(chatId, event);
               }
               return;
@@ -1219,7 +1220,8 @@ export class PhilharmonicTelegramBot {
             let message = `🎭 **Найденные мероприятия по запросу "${userText}":**\n\n`;
             await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
             
-            for (const event of filteredEvents) {
+            const sortedEvents = this.sortEventsByDateTime(filteredEvents);
+            for (const event of sortedEvents) {
               await this.sendEventCard(chatId, event);
             }
             return;
@@ -1230,7 +1232,8 @@ export class PhilharmonicTelegramBot {
             let message = `🎭 **Все найденные мероприятия:**\n\n`;
             await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
             
-            for (const event of refinement.events) {
+            const sortedEvents = this.sortEventsByDateTime(refinement.events);
+            for (const event of sortedEvents) {
               await this.sendEventCard(chatId, event);
             }
             return;
@@ -1819,7 +1822,8 @@ export class PhilharmonicTelegramBot {
                 let message = `🎼 **Мероприятия в ${userText.toLowerCase()}:**\n\n`;
                 await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
                 
-                for (const event of monthEvents) {
+                const sortedEvents = this.sortEventsByDateTime(monthEvents);
+                for (const event of sortedEvents) {
                   await this.sendEventCard(chatId, event);
                 }
                 return;
@@ -1943,7 +1947,8 @@ export class PhilharmonicTelegramBot {
               let message = `🎼 **Мероприятия в ${userText.toLowerCase()}:**\n\n`;
               await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
               
-              for (const event of monthEvents) {
+              const sortedEvents = this.sortEventsByDateTime(monthEvents);
+              for (const event of sortedEvents) {
                 await this.sendEventCard(chatId, event);
               }
               return;
@@ -2162,6 +2167,64 @@ export class PhilharmonicTelegramBot {
     await this.bot.sendMessage(chatId, FAQ_RESPONSES.время);
   }
 
+  private sortEventsByDateTime(events: Event[]): Event[] {
+    return events.sort((a, b) => {
+      // Парсим дату события
+      const parseDate = (dateStr: string) => {
+        const months = {
+          'января': '01', 'февраля': '02', 'марта': '03', 'апреля': '04',
+          'мая': '05', 'июня': '06', 'июля': '07', 'августа': '08',
+          'сентября': '09', 'октября': '10', 'ноября': '11', 'декабря': '12'
+        };
+        
+        // Формат: "27 августа 2025"
+        const match = dateStr.match(/(\d{1,2})\s+(\w+)\s+(\d{4})/);
+        if (match) {
+          const [, day, month, year] = match;
+          const monthNum = months[month.toLowerCase()];
+          if (monthNum) {
+            return new Date(parseInt(year), parseInt(monthNum) - 1, parseInt(day));
+          }
+        }
+        return new Date(0); // Fallback для неправильных дат
+      };
+      
+      // Парсим время события  
+      const parseTime = (timeStr: string) => {
+        if (!timeStr) return 0;
+        
+        // Ищем первое время в формате HH:MM
+        const match = timeStr.match(/(\d{1,2}):(\d{2})/);
+        if (match) {
+          const [, hours, minutes] = match;
+          return parseInt(hours) * 60 + parseInt(minutes); // Время в минутах
+        }
+        
+        // Ищем только часы
+        const hoursMatch = timeStr.match(/(\d{1,2})\s*ч/);
+        if (hoursMatch) {
+          return parseInt(hoursMatch[1]) * 60;
+        }
+        
+        return 0; // Fallback
+      };
+      
+      const dateA = parseDate(a.date);
+      const dateB = parseDate(b.date);
+      
+      // Сначала сортируем по дате
+      if (dateA.getTime() !== dateB.getTime()) {
+        return dateA.getTime() - dateB.getTime();
+      }
+      
+      // Если даты одинаковые, сортируем по времени
+      const timeA = parseTime(a.time);
+      const timeB = parseTime(b.time);
+      
+      return timeA - timeB;
+    });
+  }
+
   private async sendEventCard(chatId: number, event: Event) {
     const shortEventCard = `🎼 **${event.title}**
 ${event.artist ? `🎭 ${event.artist}` : ''}
@@ -2258,7 +2321,7 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
 
   private async handleChildrenEvents(chatId: number) {
     try {
-      console.log('Fetching children events...');
+      console.log('Fetching children events from both sheets...');
       
       // Записываем статистику использования кнопки
       await this.recordUserActivity(
@@ -2275,32 +2338,63 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
         userContext.awaitingRefinement = undefined;
       }
       
-      const events = await googleSheetsService.fetchChildrenEvents();
+      // Получаем события из специального листа "Детские концерты"
+      const childrenSheetEvents = await googleSheetsService.fetchChildrenEvents();
+      console.log(`Found ${childrenSheetEvents.length} events from children sheet`);
+      
+      // Получаем детские события из основного репертуара
+      const mainEvents = await storage.getAllEvents();
+      const mainRepoChildrenEvents = mainEvents.filter(event => {
+        const searchText = `${event.title} ${event.artist} ${event.description}`.toLowerCase();
+        
+        // Проверяем, что это детское событие
+        const isChildEvent = event.ageRestriction === '0+' || 
+                           event.ageRestriction === '3+' || 
+                           event.ageRestriction === '6+' || 
+                           event.genre === 'детские' ||
+                           searchText.includes('детск') ||
+                           searchText.includes('семейн') ||
+                           searchText.includes('сказк');
+        
+        return isChildEvent;
+      });
+      console.log(`Found ${mainRepoChildrenEvents.length} children events from main repertoire`);
+      
+      // Объединяем результаты из обоих источников
+      const allChildrenEvents = [...childrenSheetEvents, ...mainRepoChildrenEvents];
+      
+      // Убираем дубликаты по названию
+      const uniqueEvents = allChildrenEvents.filter((event, index, self) => 
+        index === self.findIndex(e => e.title === event.title && e.date === event.date)
+      );
+      
+      console.log(`Total unique children events: ${uniqueEvents.length}`);
       
       // Сохраняем контекст пользователя
       this.userContexts.set(chatId, {
         lastQuery: 'Детские мероприятия',
         lastQueryType: 'children',
-        lastResults: events
+        lastResults: uniqueEvents
       });
       
-      if (events.length === 0) {
+      if (uniqueEvents.length === 0) {
         await this.bot.sendMessage(chatId, 
           '👶 В данный момент детских мероприятий не запланировано.\n\nСледите за обновлениями на нашем сайте phildv.ru');
         return;
       }
 
       // Если много событий, предлагаем уточнение
-      if (events.length > 3) {
-        await this.sendRefinementSuggestion(chatId, events, 'Детские мероприятия');
+      if (uniqueEvents.length > 3) {
+        await this.sendRefinementSuggestion(chatId, uniqueEvents, 'Детские мероприятия');
         return;
       }
 
-      const responseText = `👶 **Детские мероприятия** (${events.length}):`;
+      const responseText = `👶 **Детские мероприятия** (${uniqueEvents.length}):`;
       await this.bot.sendMessage(chatId, responseText, { parse_mode: 'Markdown' });
 
-      // Отправка карточек событий
-      for (const event of events) {
+      // Сортируем по дате и времени перед отправкой
+      const sortedEvents = this.sortEventsByDateTime(uniqueEvents);
+      for (const event of sortedEvents) {
         await this.sendEventCard(chatId, event);
       }
     } catch (error) {
