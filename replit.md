@@ -551,6 +551,13 @@ Changelog:
   - System now correctly displays 57 unified children events instead of 6 from single sheet
   - Applied age restriction filtering (0+, 3+, 6+) and keyword detection across all sources
   - All children event functions now use consistent dual-source approach with proper sorting
+- July 09, 2025. Implemented strict time filtering for children events (12:00 only)
+  - Added time-based filtering for children events - only events at 12:00 or 12ч are considered children events
+  - Updated all three children event functions: main button, month filtering, and cascading dialogs
+  - System now correctly excludes events at 18:30, 17:00, 11:00, 13:00, 14:00, 15:00 from children category
+  - Applied time filtering to both specialized children sheet and main repertoire sources
+  - System now shows 9 properly filtered children events (6 from children sheet + 3 from main repertoire at 12:00)
+  - Added debug logging to verify time filtering accuracy for all child event candidates
 - July 09, 2025. Implemented comprehensive complex query processing for multi-condition searches
   - Added intelligent detection of complex queries combining collective/ensemble names with additional conditions
   - Implemented proper handling of "коллектив + детские мероприятия" queries (e.g., "Симфонический для детей")

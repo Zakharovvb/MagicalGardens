@@ -1009,13 +1009,19 @@ export class PhilharmonicTelegramBot {
               const mainEvents = await storage.getAllEvents();
               const mainRepoChildrenEvents = mainEvents.filter(event => {
                 const searchText = `${event.title} ${event.artist} ${event.description}`.toLowerCase();
-                return event.ageRestriction === '0+' || 
+                
+                // Проверяем время - детские мероприятия только в 12:00
+                const isRightTime = event.time === '12:00' || event.time === '12ч';
+                
+                const isChildEvent = event.ageRestriction === '0+' || 
                        event.ageRestriction === '3+' || 
                        event.ageRestriction === '6+' || 
                        event.genre === 'детские' ||
                        searchText.includes('детск') ||
                        searchText.includes('семейн') ||
                        searchText.includes('сказк');
+                
+                return isChildEvent && isRightTime;
               });
               
               // Объединяем и убираем дубликаты
@@ -1147,13 +1153,19 @@ export class PhilharmonicTelegramBot {
                 const mainEvents = await storage.getAllEvents();
                 const mainRepoChildrenEvents = mainEvents.filter(event => {
                   const searchText = `${event.title} ${event.artist} ${event.description}`.toLowerCase();
-                  return event.ageRestriction === '0+' || 
+                  
+                  // Проверяем время - детские мероприятия только в 12:00
+                  const isRightTime = event.time === '12:00' || event.time === '12ч';
+                  
+                  const isChildEvent = event.ageRestriction === '0+' || 
                          event.ageRestriction === '3+' || 
                          event.ageRestriction === '6+' || 
                          event.genre === 'детские' ||
                          searchText.includes('детск') ||
                          searchText.includes('семейн') ||
                          searchText.includes('сказк');
+                  
+                  return isChildEvent && isRightTime;
                 });
                 
                 // Объединяем и убираем дубликаты
@@ -2386,6 +2398,9 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       const mainRepoChildrenEvents = mainEvents.filter(event => {
         const searchText = `${event.title} ${event.artist} ${event.description}`.toLowerCase();
         
+        // Проверяем время - детские мероприятия только в 12:00
+        const isRightTime = event.time === '12:00' || event.time === '12ч';
+        
         // Проверяем, что это детское событие
         const isChildEvent = event.ageRestriction === '0+' || 
                            event.ageRestriction === '3+' || 
@@ -2395,7 +2410,12 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
                            searchText.includes('семейн') ||
                            searchText.includes('сказк');
         
-        return isChildEvent;
+        // Логируем для отладки
+        if (isChildEvent) {
+          console.log(`Child event candidate: ${event.title} - time: ${event.time} - age: ${event.ageRestriction} - rightTime: ${isRightTime}`);
+        }
+        
+        return isChildEvent && isRightTime;
       });
       console.log(`Found ${mainRepoChildrenEvents.length} children events from main repertoire`);
       
