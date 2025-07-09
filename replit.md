@@ -428,6 +428,12 @@ Changelog:
   - Expanded synonym system with all chamber music terms for better search accuracy
   - Removed "Глория" exclusion for chamber music queries since it's a legitimate chamber music ensemble
   - Chamber music search now correctly finds events with authentic chamber music content
+- July 09, 2025. Fixed chamber music filtering to examine only descriptions for ensemble terms
+  - Corrected chamber music logic to search only event descriptions (column K) for chamber keywords
+  - Excluded "Хабаровская краевая филармония" organization name from performer suggestions
+  - System now properly filters out events like "ОХОТНИКИ НА ПРИВИДЕНИЙ" that lack chamber ensembles
+  - Fixed query matching to include "camera музыка" with spaces in condition checks
+  - Chamber music search now returns only events with genuine chamber compositions mentioned in descriptions
 ```
 
 ## User Preferences

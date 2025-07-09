@@ -241,32 +241,35 @@ export class MemStorage implements IStorage {
               }
             }
             
-            // Для "камерная" или "камерная музыка" требуем наличие камерных составов или место проведения "фойе 2 этаж"
-            if (queryLower === 'камерная' || queryLower === 'камерная музыка') {
+            // Для "камерная" или "камерная музыка" требуем наличие камерных составов ТОЛЬКО в описании или место проведения "фойе 2 этаж"
+            if (queryLower === 'камерная' || queryLower === 'камерная музыка' || queryLower.includes('камерная')) {
               const chamberKeywords = [
                 'трио', 'дуэт', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет',
-                'камерные произведения', 'камерные сочинения', 'камерная музыка', 'камерный',
-                'камерная программа', 'камерное исполнение', 'камерный состав', 'камерная форма',
-                'ансамбль камерной музыки'
+                'камерные произведения', 'камерные сочинения'
               ];
               
-              const hasChamberContent = chamberKeywords.some(keyword => 
-                event.title.toLowerCase().includes(keyword) ||
-                event.description.toLowerCase().includes(keyword) ||
-                event.genre.toLowerCase().includes(keyword)
-              );
+              // Проверяем ТОЛЬКО описание события на наличие камерных составов
+              const hasChamberContent = chamberKeywords.some(keyword => {
+                const found = event.description.toLowerCase().includes(keyword);
+                if (found) {
+                  console.log(`Found chamber keyword "${keyword}" in description of "${event.title}"`);
+                }
+                return found;
+              });
               
               // Проверяем место проведения - фойе 2 этаж также указывает на камерную музыку
               const hasChamberVenue = event.venue.toLowerCase().includes('фойе 2 этаж') || 
                                      event.venue.toLowerCase().includes('фойе') ||
                                      event.venue.toLowerCase().includes('2 этаж');
               
+              console.log(`DEBUG: Event "${event.title}" - hasChamberContent: ${hasChamberContent}, hasChamberVenue: ${hasChamberVenue}`);
+              
               if (!hasChamberContent && !hasChamberVenue) {
-                console.log(`Excluded event "${event.title}" - no chamber music keywords or venue found`);
+                console.log(`❌ Excluded event "${event.title}" - no chamber music keywords in description or venue found`);
                 return false;
               }
               
-              console.log(`Chamber music event "${event.title}" passed filtering - has content: ${hasChamberContent}, has venue: ${hasChamberVenue}`);
+              console.log(`✅ Chamber music event "${event.title}" passed filtering - has content: ${hasChamberContent}, has venue: ${hasChamberVenue}`);
             }
             
             return true;
