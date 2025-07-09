@@ -200,26 +200,31 @@ export class MemStorage implements IStorage {
         
         // Проверяем, является ли запрос музыкальным жанром
         const isGenreQuery = musicGenres.some(genre => 
-          queryLower.includes(genre) || genre.includes(queryLower)
+          queryLower === genre || queryLower.includes(genre)
         );
         
         if (isGenreQuery) {
-          // Для жанровых запросов сначала точное совпадение в genre, потом в остальных полях
-          const genreMatch = event.genre.toLowerCase().includes(queryLower);
-          const titleMatch = event.title.toLowerCase().includes(queryLower);
-          const descriptionMatch = event.description.toLowerCase().includes(queryLower);
-          
-          // Если есть точное совпадение в жанре, приоритет высокий
-          if (genreMatch) {
+          // Для жанровых запросов приоритет - точное совпадение в поле genre
+          const genreExactMatch = event.genre.toLowerCase().includes(queryLower);
+          if (genreExactMatch) {
             return true;
           }
           
-          // Если нет совпадения в жанре, ищем в названии и описании только для коротких жанровых запросов
-          if (queryLower.length <= 4) { // "рок", "джаз", "блюз"
-            return titleMatch && (titleMatch || descriptionMatch);
+          // Для коротких жанровых запросов ищем как отдельное слово
+          if (queryLower.length <= 4) {
+            const titleWords = event.title.toLowerCase().split(/[\s\-\/\.,:;]+/);
+            const descriptionWords = event.description.toLowerCase().split(/[\s\-\/\.,:;]+/);
+            
+            // Проверяем точное совпадение слов, не подстрок
+            const titleWordMatch = titleWords.some(word => word === queryLower);
+            const descriptionWordMatch = descriptionWords.some(word => word === queryLower);
+            
+            return titleWordMatch || descriptionWordMatch;
           }
           
-          return titleMatch || descriptionMatch;
+          // Для длинных жанровых запросов обычный поиск
+          return event.title.toLowerCase().includes(queryLower) ||
+                 event.description.toLowerCase().includes(queryLower);
         } else {
           // Для остальных запросов обычный поиск
           return event.title.toLowerCase().includes(queryLower) ||
