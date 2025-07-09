@@ -1007,18 +1007,28 @@ export class PhilharmonicTelegramBot {
           
           // Фильтруем по театральным запросам
           if (hasPriorityWord) {
-            filteredEvents = events.filter(event => 
-              event.venue?.toLowerCase().includes('геликон') || 
-              event.title?.toLowerCase().includes('геликон') ||
-              event.title?.toLowerCase().includes('спектакль') ||
-              event.description?.toLowerCase().includes('спектакль') ||
-              event.description?.toLowerCase().includes('сказка') ||
-              event.description?.toLowerCase().includes('театр')
-            );
+            console.log('Filtering for theatrical events...');
+            filteredEvents = events.filter(event => {
+              const isTheatrical = event.venue?.toLowerCase().includes('геликон') || 
+                event.title?.toLowerCase().includes('геликон') ||
+                event.title?.toLowerCase().includes('спектакль') ||
+                event.description?.toLowerCase().includes('спектакль') ||
+                event.description?.toLowerCase().includes('сказка') ||
+                event.description?.toLowerCase().includes('театр') ||
+                event.artist?.toLowerCase().includes('геликон') ||
+                event.artist?.toLowerCase().includes('театр');
+              
+              if (isTheatrical) {
+                console.log(`Found theatrical event: ${event.title} - ${event.artist}`);
+              }
+              return isTheatrical;
+            });
+            console.log(`After theatrical filtering: ${filteredEvents.length} events`);
           }
           
           // Фильтруем по месяцам
           if (hasMonthWord) {
+            console.log('Filtering by month...');
             const monthMapping = {
               'январь': '01', 'января': '01',
               'февраль': '02', 'февраля': '02',
@@ -1041,12 +1051,36 @@ export class PhilharmonicTelegramBot {
               }
             });
             
+            console.log(`Target month: ${targetMonth}`);
+            
             if (targetMonth) {
+              const monthNames = {
+                '01': ['январь', 'января'],
+                '02': ['февраль', 'февраля'],
+                '03': ['март', 'марта'],
+                '04': ['апрель', 'апреля'],
+                '05': ['май', 'мая'],
+                '06': ['июнь', 'июня'],
+                '07': ['июль', 'июля'],
+                '08': ['август', 'августа'],
+                '09': ['сентябрь', 'сентября'],
+                '10': ['октябрь', 'октября'],
+                '11': ['ноябрь', 'ноября'],
+                '12': ['декабрь', 'декабря']
+              };
+              
               filteredEvents = filteredEvents.filter(event => {
-                const eventDate = event.date;
-                return eventDate.includes(`.${targetMonth}.`) || eventDate.includes(`-${targetMonth}-`);
+                const eventDate = event.date.toLowerCase();
+                const matchesMonth = eventDate.includes(`.${targetMonth}.`) || 
+                                   eventDate.includes(`-${targetMonth}-`) ||
+                                   (monthNames[targetMonth] && monthNames[targetMonth].some(name => eventDate.includes(name)));
+                if (matchesMonth) {
+                  console.log(`Found event for month ${targetMonth}: ${event.title} - ${event.date}`);
+                }
+                return matchesMonth;
               });
             }
+            console.log(`After month filtering: ${filteredEvents.length} events`);
           }
           
           // Обновляем события для дальнейшей обработки
