@@ -302,6 +302,13 @@ Changelog:
   - Added comprehensive mobile debugging with loading indicators and error handling
   - Enhanced web interface with real-time status updates and console logging
   - Both Telegram bot and web interface are fully operational with 4 events from Google Sheets
+- July 08, 2025. Enhanced search with theatrical synonyms for Philharmonic Theatre "Helicon"
+  - Added comprehensive theatrical synonyms mapping "спектакль" to "филармонический театр геликон"
+  - Expanded synonym database with 20+ theatrical terms: драма, комедия, постановка, премьера, etc.
+  - Updated both expandQueryWithSynonyms and findBestCollectiveMatch functions
+  - Search now correctly finds theatre events when users query "спектакль", "театр", "геликон"
+  - Successfully tested: "спектакль" query now returns 2 theatre events from Helicon Theatre
+  - Voice recognition also works with theatrical terms for seamless user experience
 ```
 
 ## User Preferences
