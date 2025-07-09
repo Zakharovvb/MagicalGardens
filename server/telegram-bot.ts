@@ -778,6 +778,51 @@ export class PhilharmonicTelegramBot {
       });
     });
 
+    // Обработка админских команд
+    this.bot.onText(/\/admin_stats/, async (msg) => {
+      console.log('Received /admin_stats command from user:', msg.from?.username || msg.from?.id, 'ID:', msg.chat.id);
+      const chatId = msg.chat.id;
+      
+      if (ADMIN_IDS.includes(chatId)) {
+        console.log('Admin access granted for user:', chatId);
+        await this.handleAdminStats(chatId);
+      } else {
+        console.log('Admin access denied for user:', chatId);
+        await this.bot.sendMessage(chatId, '❌ Доступ запрещен. Команда доступна только администраторам.');
+      }
+    });
+
+    this.bot.onText(/\/admin_broadcast (.+)/, async (msg, match) => {
+      const chatId = msg.chat.id;
+      const message = match[1];
+      
+      if (ADMIN_IDS.includes(chatId)) {
+        await this.handleAdminBroadcast(chatId, message);
+      } else {
+        await this.bot.sendMessage(chatId, '❌ Доступ запрещен. Команда доступна только администраторам.');
+      }
+    });
+
+    this.bot.onText(/\/admin_maintenance_on/, async (msg) => {
+      const chatId = msg.chat.id;
+      
+      if (ADMIN_IDS.includes(chatId)) {
+        await this.handleMaintenanceMode(chatId, true);
+      } else {
+        await this.bot.sendMessage(chatId, '❌ Доступ запрещен. Команда доступна только администраторам.');
+      }
+    });
+
+    this.bot.onText(/\/admin_maintenance_off/, async (msg) => {
+      const chatId = msg.chat.id;
+      
+      if (ADMIN_IDS.includes(chatId)) {
+        await this.handleMaintenanceMode(chatId, false);
+      } else {
+        await this.bot.sendMessage(chatId, '❌ Доступ запрещен. Команда доступна только администраторам.');
+      }
+    });
+
     // Обработка callback кнопок
     this.bot.on('callback_query', async (callbackQuery) => {
       const msg = callbackQuery.message;
@@ -814,6 +859,9 @@ export class PhilharmonicTelegramBot {
       }
       
       if (msg.text && !msg.text.startsWith('/')) {
+        await this.handleTextMessage(msg);
+      } else if (msg.text && msg.text.startsWith('/')) {
+        // Обрабатываем другие команды
         await this.handleTextMessage(msg);
       }
     });
