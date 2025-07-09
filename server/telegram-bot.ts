@@ -1468,7 +1468,7 @@ export class PhilharmonicTelegramBot {
           // Театр Геликон
           'геликон', 'театр', 'спектакль', 'спектакли', 'драма', 'комедия', 'постановка',
           // Ансамбль Глория
-          'глория', 'глори', 'гвори', 'гвория', 'ансамбль', 'камерный', 'камерная',
+          'глория', 'глори', 'гвори', 'гвория',
           // Другие исполнители
           'солист', 'солисты', 'дуэт', 'трио', 'квартет', 'квинтет', 'октет', 'нонет',
           'творческое', 'объединение', 'коллектив', 'музыканты', 'артисты'
@@ -1513,29 +1513,30 @@ export class PhilharmonicTelegramBot {
             baseEvents = childrenEvents.filter(childEvent => {
               const searchText = `${childEvent.title} ${childEvent.artist} ${childEvent.description}`.toLowerCase();
               
-              // Проверяем прямое совпадение ключевых слов
+              // Для Глории ищем только прямые совпадения в тексте
+              const gloriaKeywords = ['глория', 'глори', 'гвори', 'гвория'];
+              const hasGloriaKeyword = parsedQuery.keywords.some(keyword => 
+                gloriaKeywords.includes(keyword.toLowerCase())
+              );
+              
+              if (hasGloriaKeyword) {
+                const gloriaMatch = gloriaKeywords.some(variant => 
+                  searchText.includes(variant)
+                );
+                console.log(`Checking child event: ${childEvent.title} - Gloria search: ${gloriaMatch}`);
+                return gloriaMatch;
+              }
+              
+              // Для других коллективов используем стандартную логику
               const directMatch = parsedQuery.keywords.some(keyword => 
                 searchText.includes(keyword.toLowerCase())
               );
               
-              // Проверяем совпадение с синонимами коллективов
               const synonymMatch = this.checkCollectiveSynonyms(searchText, parsedQuery.keywords);
               
-              // Специальная логика для Глории - ищем только по точным названиям
-              const gloriaMatch = parsedQuery.keywords.some(keyword => {
-                const lowerKeyword = keyword.toLowerCase();
-                if (['глория', 'глори', 'гвори', 'гвория'].includes(lowerKeyword)) {
-                  return searchText.includes('глория') || 
-                         searchText.includes('глори') || 
-                         searchText.includes('гвори') || 
-                         searchText.includes('гвория');
-                }
-                return false;
-              });
+              console.log(`Checking child event: ${childEvent.title} - Direct: ${directMatch}, Synonym: ${synonymMatch}`);
               
-              console.log(`Checking child event: ${childEvent.title} - Direct: ${directMatch}, Synonym: ${synonymMatch}, Gloria: ${gloriaMatch}`);
-              
-              return directMatch || synonymMatch || gloriaMatch;
+              return directMatch || synonymMatch;
             });
             
             console.log(`Found ${baseEvents.length} children events matching collective criteria`);
@@ -1550,29 +1551,30 @@ export class PhilharmonicTelegramBot {
             baseEvents = pushkinEvents.filter(pushkinEvent => {
               const searchText = `${pushkinEvent.title} ${pushkinEvent.artist} ${pushkinEvent.description}`.toLowerCase();
               
-              // Проверяем прямое совпадение ключевых слов
+              // Для Глории ищем только прямые совпадения в тексте
+              const gloriaKeywords = ['глория', 'глори', 'гвори', 'гвория'];
+              const hasGloriaKeyword = parsedQuery.keywords.some(keyword => 
+                gloriaKeywords.includes(keyword.toLowerCase())
+              );
+              
+              if (hasGloriaKeyword) {
+                const gloriaMatch = gloriaKeywords.some(variant => 
+                  searchText.includes(variant)
+                );
+                console.log(`Checking Pushkin event: ${pushkinEvent.title} - Gloria search: ${gloriaMatch}`);
+                return gloriaMatch;
+              }
+              
+              // Для других коллективов используем стандартную логику
               const directMatch = parsedQuery.keywords.some(keyword => 
                 searchText.includes(keyword.toLowerCase())
               );
               
-              // Проверяем совпадение с синонимами коллективов
               const synonymMatch = this.checkCollectiveSynonyms(searchText, parsedQuery.keywords);
               
-              // Специальная логика для Глории - ищем только по точным названиям
-              const gloriaMatch = parsedQuery.keywords.some(keyword => {
-                const lowerKeyword = keyword.toLowerCase();
-                if (['глория', 'глори', 'гвори', 'гвория'].includes(lowerKeyword)) {
-                  return searchText.includes('глория') || 
-                         searchText.includes('глори') || 
-                         searchText.includes('гвори') || 
-                         searchText.includes('гвория');
-                }
-                return false;
-              });
+              console.log(`Checking Pushkin event: ${pushkinEvent.title} - Direct: ${directMatch}, Synonym: ${synonymMatch}`);
               
-              console.log(`Checking Pushkin event: ${pushkinEvent.title} - Direct: ${directMatch}, Synonym: ${synonymMatch}, Gloria: ${gloriaMatch}`);
-              
-              return directMatch || synonymMatch || gloriaMatch;
+              return directMatch || synonymMatch;
             });
             
             console.log(`Found ${baseEvents.length} Pushkin card events matching collective criteria`);
@@ -2590,7 +2592,7 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
     
     // Дополнительная проверка для конкретных исполнителей
     const artistNames = [
-      'давыдова', 'николаева', 'русу', 'игонина', 'шматок', 'коростелёва', 'глория', 'веретенников',
+      'давыдова', 'николаева', 'русу', 'игонина', 'шматок', 'коростелёва', 'веретенников',
       'кунцевич', 'плотникова', 'исаченко', 'шомина', 'гренадёров', 'латкин', 'мамедов'
     ];
     
