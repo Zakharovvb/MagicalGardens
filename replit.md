@@ -455,6 +455,12 @@ Changelog:
   - System provides expert-level responses in Russian with academic musical context
   - Graceful fallback when OpenRouter API is unavailable
   - Enhanced user experience with professional music consultation alongside event search functionality
+- July 09, 2025. Fixed voice message processing priority for music consultation dialog
+  - Added priority handling for active music consultation dialog in voice and video messages
+  - Fixed issue where questions like "Сколько детей было у Моцарта?" were redirected to children events
+  - Improved voice message context detection to distinguish between music questions and event searches
+  - Enhanced keyword filtering to avoid false positives for children events during music consultation
+  - Active music dialog now takes precedence over automatic keyword detection in voice messages
 ```
 
 ## User Preferences

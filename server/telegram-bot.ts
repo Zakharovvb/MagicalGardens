@@ -2765,12 +2765,28 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
         return;
       }
 
+      // ПРИОРИТЕТ: Проверяем активный диалог с музыкальными вопросами
+      const userContext = this.userContexts.get(chatId);
+      if (userContext?.musicQuestions?.isActive) {
+        console.log('Music question dialog is active, processing voice as music question');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        await this.handleMusicQuestionAnswer(chatId, transcribedText);
+        return;
+      }
+
       // Специальная обработка для основных команд бота
       const lowerText = transcribedText.toLowerCase();
       
-      // Детские мероприятия
-      const childrenKeywords = ['детские', 'детям', 'детей', 'малыши', 'дошкольники', 'школьники', 'ребенок', 'детское', 'детские мероприятия', 'детские концерты'];
-      if (childrenKeywords.some(keyword => lowerText.includes(keyword))) {
+      // Детские мероприятия (только если не в активном диалоге)
+      // Но исключаем фразы, которые могут быть музыкальными вопросами
+      const childrenKeywords = ['детские', 'детям', 'малыши', 'дошкольники', 'школьники', 'ребенок', 'детское', 'детские мероприятия', 'детские концерты'];
+      const musicQuestionIndicators = ['сколько', 'когда', 'где', 'как', 'что', 'кто', 'почему', 'зачем', 'был', 'было', 'были', 'композитор', 'музыкант', 'произведение'];
+      
+      const hasChildrenKeyword = childrenKeywords.some(keyword => lowerText.includes(keyword));
+      const isMusicQuestion = musicQuestionIndicators.some(indicator => lowerText.includes(indicator));
+      
+      // Если есть детские ключевые слова, но это похоже на музыкальный вопрос, не перенаправляем
+      if (hasChildrenKeyword && !isMusicQuestion) {
         console.log('Children event detected in voice, redirecting to children button');
         await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
         await this.handleChildrenEvents(chatId);
@@ -2892,6 +2908,15 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
 
       if (!transcribedText.trim()) {
         await this.bot.sendMessage(chatId, 'Не удалось распознать речь из видео. Попробуйте говорить четче, скажите заново или напишите текстом.');
+        return;
+      }
+
+      // ПРИОРИТЕТ: Проверяем активный диалог с музыкальными вопросами
+      const userContext = this.userContexts.get(chatId);
+      if (userContext?.musicQuestions?.isActive) {
+        console.log('Music question dialog is active, processing video note as music question');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        await this.handleMusicQuestionAnswer(chatId, transcribedText);
         return;
       }
 
