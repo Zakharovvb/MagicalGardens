@@ -468,6 +468,12 @@ Changelog:
   - Enhanced user experience with proper grammatical forms in response messages
   - Fixed cascading dialog to properly handle user responses instead of treating them as new searches
   - System now correctly processes "Сентябрь и октябрь" as response to month selection prompt
+- July 09, 2025. Fixed voice message processing in cascading clarification dialogs
+  - Added priority handling for cascading dialogs in voice message processing
+  - Fixed issue where voice responses to month selection were treated as new searches
+  - Implemented proper context preservation for voice messages in cascading refinement system
+  - Voice messages now correctly pass through cascading dialog flow before other processing
+  - Successfully tested: voice message "Сентябрь октябрь" properly filtered 4 events from children category
 ```
 
 ## User Preferences

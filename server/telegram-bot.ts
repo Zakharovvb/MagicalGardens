@@ -858,6 +858,13 @@ export class PhilharmonicTelegramBot {
       // Проверяем, ждет ли пользователь уточнения
       const userContext = this.userContexts.get(chatId);
       
+      // Отладочная информация для каскадного диалога
+      console.log(`[DEBUG] User context for ${chatId}:`, userContext ? 'exists' : 'not found');
+      if (userContext?.awaitingRefinement) {
+        console.log(`[DEBUG] Awaiting refinement stage: ${userContext.awaitingRefinement.stage}`);
+        console.log(`[DEBUG] Original query: ${userContext.awaitingRefinement.originalQuery}`);
+      }
+      
       // Проверяем активный диалог с музыкальными вопросами
       if (userContext?.musicQuestions?.isActive) {
         await this.handleMusicQuestionAnswer(chatId, userText);
@@ -2833,8 +2840,22 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
         return;
       }
 
-      // ПРИОРИТЕТ: Проверяем активный диалог с музыкальными вопросами
+      // ПРИОРИТЕТ 1: Проверяем каскадный диалог уточнения (месяц/жанр)
       const userContext = this.userContexts.get(chatId);
+      if (userContext?.awaitingRefinement) {
+        console.log('Cascading refinement dialog is active, processing voice as dialog response');
+        await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        // Создаем объект сообщения для передачи в handleTextMessage
+        const fakeMessage = {
+          chat: { id: chatId },
+          text: transcribedText,
+          from: msg.from
+        } as TelegramBot.Message;
+        await this.handleTextMessage(fakeMessage);
+        return;
+      }
+      
+      // ПРИОРИТЕТ 2: Проверяем активный диалог с музыкальными вопросами
       if (userContext?.musicQuestions?.isActive) {
         console.log('Music question dialog is active, processing voice as music question');
         await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
