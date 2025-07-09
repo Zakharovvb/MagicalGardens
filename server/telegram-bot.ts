@@ -851,17 +851,8 @@ export class PhilharmonicTelegramBot {
     this.bot.on('message', async (msg) => {
       console.log('Received message:', msg.text, 'from user:', msg.from?.username || msg.from?.id);
       
-      // Специальная обработка для команды /admin_stats
-      if (msg.text === '/admin_stats') {
-        console.log(`[ADMIN_STATS] User: ${msg.from?.username || 'unknown'}, ID: ${msg.chat.id}, First name: ${msg.from?.first_name || 'unknown'}`);
-        await this.handleTextMessage(msg);
-        return;
-      }
-      
-      if (msg.text && !msg.text.startsWith('/')) {
-        await this.handleTextMessage(msg);
-      } else if (msg.text && msg.text.startsWith('/')) {
-        // Обрабатываем другие команды
+      // Обрабатываем все текстовые сообщения включая команды
+      if (msg.text) {
         await this.handleTextMessage(msg);
       }
     });
