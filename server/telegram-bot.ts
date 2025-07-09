@@ -1087,23 +1087,68 @@ export class PhilharmonicTelegramBot {
           
           // Если пользователь не выбрал "все", применяем дополнительную фильтрацию
           if (selectedText !== 'все' && selectedText !== 'всё') {
-            // Ищем по жанру
-            filteredEvents = refinement.events.filter(event => 
-              event.genre.toLowerCase().includes(selectedText)
-            );
+            // Проверяем сложные запросы с несколькими критериями
+            const hasComplexQuery = selectedText.includes(' ') && 
+                                   (selectedText.includes('концерт') || 
+                                    selectedText.includes('карт') || 
+                                    selectedText.includes('детей') ||
+                                    selectedText.includes('сентябр') ||
+                                    selectedText.includes('октябр') ||
+                                    selectedText.includes('ноябр') ||
+                                    selectedText.includes('декабр'));
             
-            // Если не найдено по жанру, ищем по исполнителю
-            if (filteredEvents.length === 0) {
+            if (hasComplexQuery) {
+              // Обрабатываем сложный запрос как новый поиск
+              console.log(`Complex query detected in cascading dialog: "${userText}"`);
+              
+              // Извлекаем ключевые слова из сложного запроса
+              const complexKeywords = [];
+              
+              // Проверяем исполнителей
+              if (selectedText.includes('гвори') || selectedText.includes('глори')) {
+                complexKeywords.push('глория');
+              }
+              if (selectedText.includes('симфонический')) {
+                complexKeywords.push('дальневосточный академический симфонический');
+              }
+              if (selectedText.includes('детей') || selectedText.includes('детск')) {
+                complexKeywords.push('детские');
+              }
+              
+              // Фильтруем по ключевым словам
+              if (complexKeywords.length > 0) {
+                filteredEvents = refinement.events.filter(event => {
+                  const searchText = `${event.title} ${event.artist} ${event.description}`.toLowerCase();
+                  return complexKeywords.some(keyword => searchText.includes(keyword));
+                });
+              }
+            } else {
+              // Обычная фильтрация для простых запросов
+              
+              // Обрабатываем голосовые ошибки для исполнителей
+              let searchTerm = selectedText;
+              if (selectedText.includes('гвори') || selectedText.includes('глори')) {
+                searchTerm = 'глория';
+              }
+              
+              // Ищем по жанру
               filteredEvents = refinement.events.filter(event => 
-                event.artist.toLowerCase().includes(selectedText)
+                event.genre.toLowerCase().includes(searchTerm)
               );
-            }
-            
-            // Если не найдено по исполнителю, ищем по названию
-            if (filteredEvents.length === 0) {
-              filteredEvents = refinement.events.filter(event => 
-                event.title.toLowerCase().includes(selectedText)
-              );
+              
+              // Если не найдено по жанру, ищем по исполнителю
+              if (filteredEvents.length === 0) {
+                filteredEvents = refinement.events.filter(event => 
+                  event.artist.toLowerCase().includes(searchTerm)
+                );
+              }
+              
+              // Если не найдено по исполнителю, ищем по названию
+              if (filteredEvents.length === 0) {
+                filteredEvents = refinement.events.filter(event => 
+                  event.title.toLowerCase().includes(searchTerm)
+                );
+              }
             }
           }
           
@@ -1181,7 +1226,7 @@ export class PhilharmonicTelegramBot {
       const ticketKeywords = ['билеты', 'касса', 'купить билеты', 'заказать билеты', 'стоимость билетов', 'цена билетов', 'цены', 'сколько стоит'];
       const timeKeywords = ['сегодня', 'завтра', 'выходные', 'суббота', 'воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'утром', 'днем', 'вечером', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
       const placeKeywords = ['филармония', 'зал', 'сцена', 'концертный зал', 'где', 'место'];
-      const artistKeywords = ['орни', 'двасо', 'хор', 'капелла', 'оркестр', 'плотникова', 'глория', 'николаева', 'русу'];
+      const artistKeywords = ['орни', 'двасо', 'хор', 'капелла', 'оркестр', 'плотникова', 'глория', 'николаева', 'русу', 'гвори', 'гвория'];
       
       const hasTickets = ticketKeywords.some(keyword => userText.toLowerCase().includes(keyword));
       const hasTimeOrPlace = timeKeywords.some(keyword => userText.toLowerCase().includes(keyword)) || 
@@ -1190,6 +1235,26 @@ export class PhilharmonicTelegramBot {
       
       let skipFAQ = false;
       let skipPolite = false;
+      
+      // Проверяем сложные запросы в контексте каскадного диалога
+      const isComplexCascadingQuery = userText.toLowerCase().includes('концерт') && 
+                                     (userText.toLowerCase().includes('пушкинская') || 
+                                      userText.toLowerCase().includes('карта') || 
+                                      userText.toLowerCase().includes('детей') ||
+                                      userText.toLowerCase().includes('сентябр') ||
+                                      userText.toLowerCase().includes('октябр') ||
+                                      userText.toLowerCase().includes('ноябр') ||
+                                      userText.toLowerCase().includes('декабр') ||
+                                      userText.toLowerCase().includes('гвори') ||
+                                      userText.toLowerCase().includes('симфонический'));
+      
+      if (isComplexCascadingQuery) {
+        console.log('Complex cascading query detected, should not initiate new search');
+        // Этот запрос будет обработан системой каскадного диалога выше
+        // НЕ начинаем новый поиск, если это ответ в каскадном диалоге
+        return;
+      }
+      
       if (hasTickets && hasTimeOrPlace) {
         console.log('Composite query detected in text: tickets + search criteria, prioritizing search over FAQ and polite responses');
         skipFAQ = true; // Пропускаем FAQ и переходим к поиску
@@ -2365,6 +2430,17 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       'глория': 'глория',
       'глариа': 'глория',
       'глория': 'глория',
+      // Голосовые ошибки для "Глория"
+      'гвория': 'глория',
+      'гвори': 'глория',
+      'гворя': 'глория',
+      'гвория': 'глория',
+      'гвори': 'глория',
+      'гворие': 'глория',
+      'гвария': 'глория',
+      'гвари': 'глория',
+      'гварие': 'глория',
+      'гварий': 'глория',
       'давыдава': 'давыдова',
       'давыдова': 'давыдова',
       'давыдав': 'давыдова',
