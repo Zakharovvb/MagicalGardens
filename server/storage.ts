@@ -213,8 +213,50 @@ export class MemStorage implements IStorage {
         if (isGenreQuery) {
           // Для жанровых запросов приоритет - точное совпадение в поле genre
           const genreExactMatch = event.genre.toLowerCase().includes(queryLower);
-          if (genreExactMatch) {
-            console.log(`Genre match for "${event.title}" - genre: "${event.genre}"`);
+          
+          // Для "камерная" музыка ищем также по содержанию описания
+          const isChamberMusicQuery = queryLower === 'камерная' || queryLower === 'камерная музыка' || queryLower.includes('камерная');
+          let chamberContentMatch = false;
+          
+          if (isChamberMusicQuery) {
+            const chamberKeywords = [
+              'трио', 'дуэт', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет',
+              'камерные произведения', 'камерные сочинения'
+            ];
+            
+            // Исключаем "мужской квартет" - это не камерная музыка
+            const excludedChamberPhrases = ['мужской квартет', 'мужского квартета'];
+            
+            chamberContentMatch = chamberKeywords.some(keyword => {
+              const found = event.description.toLowerCase().includes(keyword);
+              if (found) {
+                // Проверяем, не исключенная ли это фраза
+                const isExcluded = excludedChamberPhrases.some(phrase => 
+                  event.description.toLowerCase().includes(phrase)
+                );
+                if (isExcluded) {
+                  console.log(`Found chamber keyword "${keyword}" but excluded due to phrase in content match for "${event.title}"`);
+                  return false;
+                }
+                console.log(`Chamber content match for "${event.title}" - found "${keyword}" in description`);
+                return true;
+              }
+              return false;
+            });
+            
+            // Также проверяем место проведения для камерной музыки
+            const hasChamberVenue = event.venue.toLowerCase().includes('фойе 2 этаж') || 
+                                   event.venue.toLowerCase().includes('фойе') ||
+                                   event.venue.toLowerCase().includes('2 этаж');
+            
+            if (hasChamberVenue) {
+              console.log(`Chamber venue match for "${event.title}" - venue: "${event.venue}"`);
+              chamberContentMatch = true;
+            }
+          }
+          
+          if (genreExactMatch || chamberContentMatch) {
+            console.log(`Match for "${event.title}" - genre: ${genreExactMatch}, content: ${chamberContentMatch}`);
             
             // Для "рок" применяем строгую фильтрацию даже при совпадении жанра
             if (queryLower === 'рок') {
@@ -248,10 +290,21 @@ export class MemStorage implements IStorage {
                 'камерные произведения', 'камерные сочинения'
               ];
               
+              // Исключаем "мужской квартет" - это не камерная музыка
+              const excludedChamberPhrases = ['мужской квартет', 'мужского квартета'];
+              
               // Проверяем ТОЛЬКО описание события на наличие камерных составов
               const hasChamberContent = chamberKeywords.some(keyword => {
                 const found = event.description.toLowerCase().includes(keyword);
                 if (found) {
+                  // Проверяем, не исключенная ли это фраза
+                  const isExcluded = excludedChamberPhrases.some(phrase => 
+                    event.description.toLowerCase().includes(phrase)
+                  );
+                  if (isExcluded) {
+                    console.log(`Found chamber keyword "${keyword}" but excluded due to phrase "${excludedChamberPhrases.find(p => event.description.toLowerCase().includes(p))}" in "${event.title}"`);
+                    return false;
+                  }
                   console.log(`Found chamber keyword "${keyword}" in description of "${event.title}"`);
                 }
                 return found;
@@ -349,6 +402,51 @@ export class MemStorage implements IStorage {
           return event.title.toLowerCase().includes(queryLower) ||
                  event.description.toLowerCase().includes(queryLower);
         } else {
+          // Для запросов камерной музыки ищем также в событиях с любым жанром
+          const isChamberMusicQuery = queryLower === 'камерная' || queryLower === 'камерная музыка' || queryLower.includes('камерная');
+          
+          if (isChamberMusicQuery) {
+            const chamberKeywords = [
+              'трио', 'дуэт', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет',
+              'камерные произведения', 'камерные сочинения'
+            ];
+            
+            // Исключаем "мужской квартет" - это не камерная музыка
+            const excludedChamberPhrases = ['мужской квартет', 'мужского квартета'];
+            
+            const hasChamberContent = chamberKeywords.some(keyword => {
+              const found = event.description.toLowerCase().includes(keyword);
+              if (found) {
+                // Проверяем, не исключенная ли это фраза
+                const isExcluded = excludedChamberPhrases.some(phrase => 
+                  event.description.toLowerCase().includes(phrase)
+                );
+                if (isExcluded) {
+                  console.log(`Found chamber keyword "${keyword}" but excluded due to phrase in general search for "${event.title}"`);
+                  return false;
+                }
+                console.log(`General chamber content match for "${event.title}" - found "${keyword}" in description`);
+                return true;
+              }
+              return false;
+            });
+            
+            // Также проверяем место проведения для камерной музыки
+            const hasChamberVenue = event.venue.toLowerCase().includes('фойе 2 этаж') || 
+                                   event.venue.toLowerCase().includes('фойе') ||
+                                   event.venue.toLowerCase().includes('2 этаж');
+            
+            if (hasChamberVenue) {
+              console.log(`General chamber venue match for "${event.title}" - venue: "${event.venue}"`);
+            }
+            
+            // Если найдены камерные составы в описании или место проведения - показываем событие
+            if (hasChamberContent || hasChamberVenue) {
+              console.log(`✅ General chamber music match for "${event.title}" - content: ${hasChamberContent}, venue: ${hasChamberVenue}`);
+              return true;
+            }
+          }
+          
           // Для остальных запросов обычный поиск
           return event.title.toLowerCase().includes(queryLower) ||
                  event.artist.toLowerCase().includes(queryLower) ||

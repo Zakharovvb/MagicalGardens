@@ -434,6 +434,12 @@ Changelog:
   - System now properly filters out events like "ОХОТНИКИ НА ПРИВИДЕНИЙ" that lack chamber ensembles
   - Fixed query matching to include "camera музыка" with spaces in condition checks
   - Chamber music search now returns only events with genuine chamber compositions mentioned in descriptions
+- July 09, 2025. Enhanced chamber music search to find events across all genres with content-based matching
+  - Added "мужской квартет" exclusion from chamber music keywords (not instrumental chamber music)
+  - Extended chamber music search to find events with any genre that contain chamber keywords in descriptions
+  - System now finds "КОНЦЕРТ ПРИ СВЕЧАХ" (фортепианные трио) and "ШОСТАКОВИЧ. ВСЕ КВАРТЕТЫ" (струнные квартеты)
+  - Chamber music search now returns 8 events including concerts with жанр "концерт", "классика", "фолк", "рок"
+  - Improved accuracy by excluding vocal quartets while including all instrumental chamber ensembles
 ```
 
 ## User Preferences
