@@ -984,7 +984,7 @@ export class PhilharmonicTelegramBot {
                 message += `• **${genre}** (${genreEvents.length} мероприятий)\n`;
               });
               
-              message += '\n💡 Напишите или скажите жанр, например: "Классическая музыка", "Джаз", "Рок"';
+              message += '\n💡 Напишите или скажите жанр, например: "Классическая музыка", "Джаз", "Рок" или "все"';
               
               await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
               return;
@@ -1985,7 +1985,7 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
           message += `• **${month.charAt(0).toUpperCase() + month.slice(1)}** (${monthEvents.length} мероприятий)\n`;
         });
         
-        message += '\n💡 Напишите или скажите месяц, например: "июль", "август", "сентябрь"';
+        message += '\n💡 Напишите или скажите месяц, например: "июль", "август", "сентябрь" или "все"';
         
         // Сохраняем контекст ожидания выбора месяца
         if (!this.userContexts.has(chatId)) {
@@ -2022,7 +2022,7 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
           message += `• **${genre}** (${genreEvents.length} мероприятий)\n`;
         });
         
-        message += '\n💡 Напишите или скажите жанр, например: "Классическая музыка", "Джаз", "Рок"';
+        message += '\n💡 Напишите или скажите жанр, например: "Классическая музыка", "Джаз", "Рок" или "все"';
         
         // Сохраняем контекст ожидания выбора жанра
         if (!this.userContexts.has(chatId)) {
