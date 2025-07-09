@@ -1128,6 +1128,13 @@ export class PhilharmonicTelegramBot {
         //   console.log('Voice response not available:', (voiceError as Error).message);
         // }
 
+        // Применяем каскадную систему для любого количества событий больше 1
+        if (events.length > 1) {
+          console.log(`Applying cascading refinement for ${events.length} events`);
+          await this.sendRefinementSuggestion(chatId, events, userText);
+          return;
+        }
+        
         // Отправка карточек событий
         if (events.length > 0) {
           console.log('Sending event cards...');
@@ -1239,7 +1246,7 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       }
 
       // Если много событий, предлагаем уточнение
-      if (events.length > 3) {
+      if (events.length > 1) {
         await this.sendRefinementSuggestion(chatId, events, 'Пушкинская карта');
         return;
       }
@@ -1273,6 +1280,12 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       if (events.length === 0) {
         await this.bot.sendMessage(chatId, 
           '👶 В данный момент детских мероприятий не запланировано.\n\nСледите за обновлениями на нашем сайте phildv.ru');
+        return;
+      }
+
+      // Если много событий, предлагаем уточнение
+      if (events.length > 1) {
+        await this.sendRefinementSuggestion(chatId, events, 'Детские мероприятия');
         return;
       }
 

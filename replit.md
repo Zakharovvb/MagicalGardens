@@ -357,6 +357,9 @@ Changelog:
   - Eliminates overwhelming date lists by organizing search into logical steps
   - Each stage shows count of available events to help user make informed choices
   - Natural progression: "Рок" → "Август" → "Джаз" → specific concert cards
+  - Applied cascading system to all search results (>1 event) including special categories
+  - Fixed overflow issue where Пушкинская карта showed all 62 events without refinement
+  - All search types now use same cascading refinement: regular search, Pushkin Card, Children events
 ```
 
 ## User Preferences
