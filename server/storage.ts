@@ -219,25 +219,27 @@ export class MemStorage implements IStorage {
             const titleWordMatch = titleWords.some(word => word === queryLower);
             const descriptionWordMatch = descriptionWords.some(word => word === queryLower);
             
-            // Для "рок" также проверяем словосочетания с дефисом, но исключаем нерелевантные события
+            // Для "рок" используем строгую белый список логику
             if (queryLower === 'рок') {
-              // Отладочный вывод для всех событий с "рок"
-              if (titleWordMatch || descriptionWordMatch) {
-                console.log(`Event "${event.title}" matches "рок" search:`);
-                console.log(`  Title: ${event.title}`);
-                console.log(`  Description: ${event.description}`);
-                console.log(`  Genre: ${event.genre}`);
-                console.log(`  Artist: ${event.artist}`);
-              }
+              // Белый список - только события, которые точно относятся к року
+              const rockKeywords = [
+                'рок', 'rock', 'битлз', 'beatles', 'queen', 'металл', 'metal',
+                'панк', 'punk', 'гранж', 'grunge', 'хард', 'hard', 'альтернатива',
+                'рок-музыка', 'рок-концерт', 'рок-группа', 'рок-хиты'
+              ];
               
-              // Исключаем явно нерелевантные жанры и типы событий
+              // Черный список - события, которые точно НЕ относятся к року
               const excludePatterns = [
                 'спектакль', 'сказка', 'детские', 'детский', 'рассказы', 'литературн',
                 'камерная', 'классическая', 'академическая', 'фольклор', 'народная',
                 'хоровая', 'вокальная', 'инструментальная', 'симфоническая',
-                'маугли', 'детская', 'сказочн', 'малыш', 'ребенок', 'неоклассика'
+                'маугли', 'детская', 'сказочн', 'малыш', 'ребенок', 'неоклассика',
+                'барокко', 'романс', 'вальс', 'полька', 'марш', 'серенада',
+                'квартет', 'трио', 'соната', 'концерт для', 'симфония',
+                'опера', 'балет', 'оперетта', 'мюзикл', 'театр'
               ];
               
+              // Сначала проверяем черный список
               const hasExcludedContent = excludePatterns.some(pattern => 
                 event.title.toLowerCase().includes(pattern) ||
                 event.description.toLowerCase().includes(pattern) ||
@@ -250,17 +252,29 @@ export class MemStorage implements IStorage {
                   event.description.toLowerCase().includes(p) || 
                   event.genre.toLowerCase().includes(p)
                 );
-                console.log(`Excluded event "${event.title}" from rock search - contains: ${excludedPattern}`);
+                console.log(`Excluded event "${event.title}" - contains: ${excludedPattern}`);
                 return false;
               }
               
-              const rockPatterns = titleWords.some(word => 
-                word.startsWith('рок-') || word.endsWith('-рок')
-              ) || descriptionWords.some(word => 
-                word.startsWith('рок-') || word.endsWith('-рок')
+              // Затем проверяем белый список
+              const hasRockContent = rockKeywords.some(keyword => 
+                event.title.toLowerCase().includes(keyword) ||
+                event.description.toLowerCase().includes(keyword) ||
+                event.genre.toLowerCase().includes(keyword)
               );
               
-              return titleWordMatch || descriptionWordMatch || rockPatterns;
+              if (hasRockContent) {
+                const rockKeyword = rockKeywords.find(k => 
+                  event.title.toLowerCase().includes(k) || 
+                  event.description.toLowerCase().includes(k) || 
+                  event.genre.toLowerCase().includes(k)
+                );
+                console.log(`Included event "${event.title}" - contains rock keyword: ${rockKeyword}`);
+                return true;
+              }
+              
+              console.log(`Excluded event "${event.title}" - no rock keywords found`);
+              return false;
             }
             
             return titleWordMatch || descriptionWordMatch;
