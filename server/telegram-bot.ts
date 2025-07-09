@@ -1223,7 +1223,7 @@ export class PhilharmonicTelegramBot {
                 
                 const uniqueArtists = monthEvents
                   .map(e => e.artist)
-                  .filter((artist, i, arr) => artist && artist !== 'Концерт' && arr.indexOf(artist) === i)
+                  .filter((artist, i, arr) => artist && artist !== 'Концерт' && artist !== 'Хабаровская краевая филармония' && arr.indexOf(artist) === i)
                   .slice(0, 8);
                 
                 let message = `🎼 **Найдено ${monthEvents.length} мероприятий в ${userText.toLowerCase()}**\n\n`;
@@ -1345,7 +1345,7 @@ export class PhilharmonicTelegramBot {
               
               const uniqueArtists = monthEvents
                 .map(e => e.artist)
-                .filter((artist, i, arr) => artist && artist !== 'Концерт' && arr.indexOf(artist) === i)
+                .filter((artist, i, arr) => artist && artist !== 'Концерт' && artist !== 'Хабаровская краевая филармония' && arr.indexOf(artist) === i)
                 .slice(0, 8); // Ограничиваем количество исполнителей
               
               let message = `🎼 **Найдено ${monthEvents.length} мероприятий в ${userText.toLowerCase()}**\n\n`;

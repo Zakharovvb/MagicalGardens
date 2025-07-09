@@ -415,6 +415,11 @@ Changelog:
   - System properly searches across all event fields (title, description, artist) for participant names
   - Theatrical genre filtering excludes rock music as specified by administration
   - Search accuracy verified: found events match actual participant involvement in concerts
+- July 09, 2025. Cleaned up artist suggestions in cascading refinement questions
+  - Removed "Хабаровская краевая филармония" from artist suggestions list (it's organization name, not performer)
+  - Updated all uniqueArtists filters to exclude organization name from suggested performers
+  - System now shows only actual performers/collectives in refinement suggestions
+  - Improved user experience by removing confusing organization references from artist lists
 ```
 
 ## User Preferences
