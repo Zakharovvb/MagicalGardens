@@ -1521,15 +1521,14 @@ export class PhilharmonicTelegramBot {
               // Проверяем совпадение с синонимами коллективов
               const synonymMatch = this.checkCollectiveSynonyms(searchText, parsedQuery.keywords);
               
-              // Специальная логика для Глории - ищем по всем полям
+              // Специальная логика для Глории - ищем только по точным названиям
               const gloriaMatch = parsedQuery.keywords.some(keyword => {
                 const lowerKeyword = keyword.toLowerCase();
                 if (['глория', 'глори', 'гвори', 'гвория'].includes(lowerKeyword)) {
                   return searchText.includes('глория') || 
                          searchText.includes('глори') || 
                          searchText.includes('гвори') || 
-                         searchText.includes('гвория') ||
-                         searchText.includes('ансамбль');
+                         searchText.includes('гвория');
                 }
                 return false;
               });
@@ -1559,15 +1558,14 @@ export class PhilharmonicTelegramBot {
               // Проверяем совпадение с синонимами коллективов
               const synonymMatch = this.checkCollectiveSynonyms(searchText, parsedQuery.keywords);
               
-              // Специальная логика для Глории - ищем по всем полям
+              // Специальная логика для Глории - ищем только по точным названиям
               const gloriaMatch = parsedQuery.keywords.some(keyword => {
                 const lowerKeyword = keyword.toLowerCase();
                 if (['глория', 'глори', 'гвори', 'гвория'].includes(lowerKeyword)) {
                   return searchText.includes('глория') || 
                          searchText.includes('глори') || 
                          searchText.includes('гвори') || 
-                         searchText.includes('гвория') ||
-                         searchText.includes('ансамбль');
+                         searchText.includes('гвория');
                 }
                 return false;
               });
@@ -2564,7 +2562,7 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       // Театр Геликон
       'theater': ['геликон', 'театр', 'спектакль', 'драма', 'комедия', 'театра', 'театральный'],
       // Ансамбль Глория
-      'gloria': ['глория', 'глори', 'гвори', 'гвория', 'ансамбль', 'камерный', 'камерная'],
+      'gloria': ['глория', 'глори', 'гвори', 'гвория'],
       // Исполнители и солисты
       'soloists': ['солист', 'солисты', 'исполнитель', 'исполнители', 'артист', 'артисты', 'музыкант', 'музыканты'],
       // Камерные ансамбли

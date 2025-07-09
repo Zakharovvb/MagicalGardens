@@ -422,6 +422,12 @@ Changelog:
   - Fixed missing logic for Gloria ensemble events in specialized categories
   - System now correctly finds Gloria events from children's sheet and Pushkin Card sheet when requested
   - Added detailed logging for debugging Gloria event matching across all event categories
+- July 09, 2025. Fixed Gloria ensemble search accuracy to prevent false matches with other performers
+  - Removed overly general terms ("ансамбль", "камерный", "камерная") from Gloria collective synonyms
+  - Fixed checkCollectiveSynonyms to use only specific Gloria name variations for accurate matching
+  - Corrected special Gloria logic in complex queries to avoid matching unrelated children's concerts
+  - System now correctly filters "Глория для детей" to show only actual Gloria ensemble events
+  - Enhanced search precision prevents cross-contamination between different performers and collectives
 - July 09, 2025. Cleaned up artist suggestions in cascading refinement questions
   - Removed "Хабаровская краевая филармония" from artist suggestions list (it's organization name, not performer)
   - Updated all uniqueArtists filters to exclude organization name from suggested performers
