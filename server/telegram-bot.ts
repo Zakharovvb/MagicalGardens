@@ -982,7 +982,7 @@ export class PhilharmonicTelegramBot {
         console.log('Parsed query result:', JSON.stringify(parsedQuery, null, 2));
         
         console.log('Searching events with keywords:', parsedQuery.keywords.join(' '), 'and filters:', parsedQuery.filters);
-        const events = await storage.searchEvents(parsedQuery.keywords.join(' '), parsedQuery.filters);
+        let events = await storage.searchEvents(parsedQuery.keywords.join(' '), parsedQuery.filters);
         console.log('Found events count:', events.length);
         
         // Сохраняем контекст поискового запроса
