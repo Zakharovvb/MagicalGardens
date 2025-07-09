@@ -321,8 +321,10 @@ Changelog:
   - Fixed synonym system to use specific search terms rather than generic "все события" mapping
   - Added comprehensive typo handling for all artist names with 50+ variations
   - Enhanced voice recognition error compensation for all performer surnames
-  - Implemented extensive "Кунцевич" typo support including "Концевич" and morphological variants
+  - Implemented extensive "Кунцевич" typo support including "Концевич", "Концович" and morphological variants
   - System now recognizes misspellings from voice transcription and manual text input
+  - Successfully tested: "Концевич" finds 2 events, "Концович" also works through voice recognition
+  - All artist name variations including declensions and voice transcription errors are supported
 ```
 
 ## User Preferences
