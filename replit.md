@@ -319,6 +319,10 @@ Changelog:
   - System now handles 12 events from Google Sheets with comprehensive artist name coverage
   - Corrected Telegram bot search functionality for "Геликон" to properly find theatre events
   - Fixed synonym system to use specific search terms rather than generic "все события" mapping
+  - Added comprehensive typo handling for all artist names with 50+ variations
+  - Enhanced voice recognition error compensation for all performer surnames
+  - Implemented extensive "Кунцевич" typo support including "Концевич" and morphological variants
+  - System now recognizes misspellings from voice transcription and manual text input
 ```
 
 ## User Preferences
