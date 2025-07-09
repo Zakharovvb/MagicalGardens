@@ -420,6 +420,12 @@ Changelog:
   - Updated all uniqueArtists filters to exclude organization name from suggested performers
   - System now shows only actual performers/collectives in refinement suggestions
   - Improved user experience by removing confusing organization references from artist lists
+- July 09, 2025. Enhanced chamber music search with specialized filtering
+  - Added specific filtering for "камерная музыка" queries to show only chamber music events
+  - System now requires presence of chamber ensemble keywords: трио, дуэт, квартет, квинтет, секстет, октет, нонет
+  - Added detection for "камерные произведения" and "камерные сочинения" in event descriptions
+  - Expanded synonym system with all chamber music terms for better search accuracy
+  - Chamber music search now excludes events without authentic chamber music content
 ```
 
 ## User Preferences

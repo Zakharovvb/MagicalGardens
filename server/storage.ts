@@ -241,8 +241,26 @@ export class MemStorage implements IStorage {
               }
             }
             
-            // Для "камерная" исключаем "Глория"
-            if (queryLower === 'камерная') {
+            // Для "камерная" или "камерная музыка" требуем наличие камерных составов
+            if (queryLower === 'камерная' || queryLower === 'камерная музыка') {
+              const chamberKeywords = [
+                'трио', 'дуэт', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет',
+                'камерные произведения', 'камерные сочинения', 'камерная музыка', 'камерный',
+                'камерная программа', 'камерное исполнение', 'камерный состав', 'камерная форма'
+              ];
+              
+              const hasChamberContent = chamberKeywords.some(keyword => 
+                event.title.toLowerCase().includes(keyword) ||
+                event.description.toLowerCase().includes(keyword) ||
+                event.genre.toLowerCase().includes(keyword)
+              );
+              
+              if (!hasChamberContent) {
+                console.log(`Excluded event "${event.title}" - no chamber music keywords found`);
+                return false;
+              }
+              
+              // Дополнительно исключаем "Глория" для камерной музыки
               const excludePatterns = ['глория'];
               
               const hasExcludedContent = excludePatterns.some(pattern => 
