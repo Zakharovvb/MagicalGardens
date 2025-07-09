@@ -309,6 +309,16 @@ Changelog:
   - Search now correctly finds theatre events when users query "спектакль", "театр", "геликон"
   - Successfully tested: "спектакль" query now returns 2 theatre events from Helicon Theatre
   - Voice recognition also works with theatrical terms for seamless user experience
+- July 09, 2025. Enhanced artist search with comprehensive synonym system for new Google Sheets performers
+  - Added 100+ new artist synonyms for all performers from updated Google Sheets (12 events total)
+  - Implemented fuzzy search for artist names: Давыдова, Николаева, Русу, Игонина, Шматок, Коростелёва, etc.
+  - Added voice recognition error compensation for misheard names and common misspellings
+  - Enhanced search supports full names, surnames only, and nickname variations
+  - Fixed theatrical search logic to show all available events when searching "геликон", "спектакль", "театр"
+  - Successfully tested artist search: "Давыдова" finds 1 event, "Николаева" finds 3 events, "Шматок" finds 1 event
+  - System now handles 12 events from Google Sheets with comprehensive artist name coverage
+  - Corrected Telegram bot search functionality for "Геликон" to properly find theatre events
+  - Fixed synonym system to use specific search terms rather than generic "все события" mapping
 ```
 
 ## User Preferences
