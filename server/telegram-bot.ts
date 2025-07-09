@@ -980,8 +980,19 @@ export class PhilharmonicTelegramBot {
           if (selectedMonths.length > 0) {
             console.log(`User selected months: ${userText} (${selectedMonths.join(', ')})`);
             
-            // Фильтруем события по выбранным месяцам
-            const filteredEvents = refinement.events.filter(event => {
+            // Сначала выполняем поиск по оригинальному запросу
+            const originalQuery = refinement.originalQuery;
+            console.log(`Re-executing original query: "${originalQuery}" with month filter`);
+            
+            // Выполняем поиск заново с оригинальным запросом
+            const { keywords, filters } = parseSmartQuery(originalQuery);
+            console.log(`Original query parsed - keywords: ${keywords.join(', ')}, filters:`, filters);
+            
+            const allEvents = await storage.searchEvents(originalQuery, filters);
+            console.log(`Found ${allEvents.length} events from original query`);
+            
+            // Теперь фильтруем по выбранным месяцам
+            const filteredEvents = allEvents.filter(event => {
               const eventDate = event.date.toLowerCase();
               const monthNames = {
                 '01': 'января', '02': 'февраля', '03': 'марта', '04': 'апреля',
@@ -996,7 +1007,7 @@ export class PhilharmonicTelegramBot {
               });
             });
             
-            console.log(`Filtered events by month: ${filteredEvents.length}`);
+            console.log(`Filtered events by month from original query: ${filteredEvents.length}`);
             
             // Переходим к этапу выбора жанра
             userContext.awaitingRefinement = {
@@ -1063,23 +1074,29 @@ export class PhilharmonicTelegramBot {
           // Пользователь выбрал жанр или исполнителя
           const selectedText = userText.toLowerCase();
           
-          // Ищем по жанру
-          let filteredEvents = refinement.events.filter(event => 
-            event.genre.toLowerCase().includes(selectedText)
-          );
+          // Применяем фильтр к событиям из предыдущего этапа (уже отфильтрованным по месяцам)
+          let filteredEvents = refinement.events;
           
-          // Если не найдено по жанру, ищем по исполнителю
-          if (filteredEvents.length === 0) {
+          // Если пользователь не выбрал "все", применяем дополнительную фильтрацию
+          if (selectedText !== 'все' && selectedText !== 'всё') {
+            // Ищем по жанру
             filteredEvents = refinement.events.filter(event => 
-              event.artist.toLowerCase().includes(selectedText)
+              event.genre.toLowerCase().includes(selectedText)
             );
-          }
-          
-          // Если не найдено по исполнителю, ищем по названию
-          if (filteredEvents.length === 0) {
-            filteredEvents = refinement.events.filter(event => 
-              event.title.toLowerCase().includes(selectedText)
-            );
+            
+            // Если не найдено по жанру, ищем по исполнителю
+            if (filteredEvents.length === 0) {
+              filteredEvents = refinement.events.filter(event => 
+                event.artist.toLowerCase().includes(selectedText)
+              );
+            }
+            
+            // Если не найдено по исполнителю, ищем по названию
+            if (filteredEvents.length === 0) {
+              filteredEvents = refinement.events.filter(event => 
+                event.title.toLowerCase().includes(selectedText)
+              );
+            }
           }
           
           if (filteredEvents.length > 0) {

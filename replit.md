@@ -482,6 +482,14 @@ Changelog:
   - Created administrator API endpoints at /api/stats and /api/stats/admin for viewing comprehensive usage statistics
   - Statistics system now tracks user demographics, message types, search patterns, and bot performance metrics
   - Fully operational analytics infrastructure providing insights into bot usage patterns and user behavior
+- July 09, 2025. Fixed cascading clarification system to preserve original query context
+  - Corrected month selection logic to re-execute original query with month filter instead of using cached events
+  - Fixed issue where "Глория" + "Август" search showed all August events instead of only Gloria events in August
+  - Improved genre selection stage to properly filter from month-filtered results of original query
+  - Enhanced cascading refinement to maintain search context throughout multi-stage dialog
+  - System now correctly processes: "Глория" → "Август" → shows only Gloria events in August
+  - Added comprehensive logging for debugging cascading refinement stages
+  - Fixed logical flow to ensure original query parameters are preserved through all refinement stages
 ```
 
 ## User Preferences
