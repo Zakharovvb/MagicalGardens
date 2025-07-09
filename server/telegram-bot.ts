@@ -881,14 +881,53 @@ export class PhilharmonicTelegramBot {
             'сентябрь': '09', 'сентября': '09',
             'октябрь': '10', 'октября': '10',
             'ноябрь': '11', 'ноября': '11',
-            'декабрь': '12', 'декабря': '12'
+            'декабрь': '12', 'декабря': '12',
+            // Ошибки голосового распознавания
+            'синтябрь': '09', 'синтября': '09',
+            'октабрь': '10', 'октабря': '10',
+            'нобрь': '11', 'нобря': '11'
           };
           
-          const selectedMonth = monthMapping[userText.toLowerCase()];
-          if (selectedMonth) {
-            console.log(`User selected month: ${userText} (${selectedMonth})`);
+          // Обработка множественных месяцев через "и"
+          const userTextLower = userText.toLowerCase();
+          const selectedMonths = [];
+          
+          // Проверяем наличие союзов для множественного выбора
+          if (userTextLower.includes(' и ') || userTextLower.includes(', ') || userTextLower.includes(' или ')) {
+            // Разделяем по различным союзам
+            let monthParts = [];
+            if (userTextLower.includes(' и ')) {
+              monthParts = userTextLower.split(' и ');
+            } else if (userTextLower.includes(', ')) {
+              monthParts = userTextLower.split(', ');
+            } else if (userTextLower.includes(' или ')) {
+              monthParts = userTextLower.split(' или ');
+            }
             
-            // Фильтруем события по выбранному месяцу
+            for (const part of monthParts) {
+              const monthKey = part.trim();
+              if (monthMapping[monthKey]) {
+                selectedMonths.push(monthMapping[monthKey]);
+              }
+            }
+          } else {
+            // Проверяем наличие нескольких месяцев в одной строке (без союзов)
+            const foundMonths = [];
+            Object.keys(monthMapping).forEach(month => {
+              if (userTextLower.includes(month)) {
+                foundMonths.push(monthMapping[month]);
+              }
+            });
+            
+            if (foundMonths.length > 0) {
+              selectedMonths.push(...foundMonths);
+            }
+          }
+          
+          if (selectedMonths.length > 0) {
+            console.log(`User selected months: ${userText} (${selectedMonths.join(', ')})`);
+            
+            // Фильтруем события по выбранным месяцам
             const filteredEvents = refinement.events.filter(event => {
               const eventDate = event.date.toLowerCase();
               const monthNames = {
@@ -896,8 +935,12 @@ export class PhilharmonicTelegramBot {
                 '05': 'мая', '06': 'июня', '07': 'июля', '08': 'августа',
                 '09': 'сентября', '10': 'октября', '11': 'ноября', '12': 'декабря'
               };
-              const monthName = monthNames[selectedMonth];
-              return monthName && eventDate.includes(monthName);
+              
+              // Проверяем, содержит ли дата событий любой из выбранных месяцев
+              return selectedMonths.some(monthNum => {
+                const monthName = monthNames[monthNum];
+                return monthName && eventDate.includes(monthName);
+              });
             });
             
             console.log(`Filtered events by month: ${filteredEvents.length}`);
@@ -915,7 +958,19 @@ export class PhilharmonicTelegramBot {
               .filter((genre, i, arr) => genre && genre !== 'Концерт' && arr.indexOf(genre) === i);
             
             if (uniqueGenres.length > 1) {
-              let message = `Найдено ${filteredEvents.length} мероприятий в ${userText.toLowerCase()}.\n\n🎵 **Какой жанр Вас интересует?**\n\n`;
+              // Формируем красивое сообщение для множественных месяцев
+              let monthsText = userText.toLowerCase();
+              if (selectedMonths.length > 1) {
+                const monthNames = {
+                  '01': 'январе', '02': 'феврале', '03': 'марте', '04': 'апреле',
+                  '05': 'мае', '06': 'июне', '07': 'июле', '08': 'августе',
+                  '09': 'сентябре', '10': 'октябре', '11': 'ноябре', '12': 'декабре'
+                };
+                const monthsList = selectedMonths.map(num => monthNames[num]).filter(Boolean);
+                monthsText = monthsList.join(' и ');
+              }
+              
+              let message = `Найдено ${filteredEvents.length} мероприятий в ${monthsText}.\n\n🎵 **Какой жанр Вас интересует?**\n\n`;
               
               uniqueGenres.forEach(genre => {
                 const genreEvents = filteredEvents.filter(event => event.genre === genre);
@@ -930,7 +985,19 @@ export class PhilharmonicTelegramBot {
               // Только один жанр или нет жанров, показываем события
               userContext.awaitingRefinement = undefined;
               
-              let message = `🎭 **Найденные мероприятия в ${userText.toLowerCase()}:**\n\n`;
+              // Формируем красивое сообщение для множественных месяцев
+              let monthsText = userText.toLowerCase();
+              if (selectedMonths.length > 1) {
+                const monthNames = {
+                  '01': 'январе', '02': 'феврале', '03': 'марте', '04': 'апреле',
+                  '05': 'мае', '06': 'июне', '07': 'июле', '08': 'августе',
+                  '09': 'сентябре', '10': 'октябре', '11': 'ноябре', '12': 'декабре'
+                };
+                const monthsList = selectedMonths.map(num => monthNames[num]).filter(Boolean);
+                monthsText = monthsList.join(' и ');
+              }
+              
+              let message = `🎭 **Найденные мероприятия в ${monthsText}:**\n\n`;
               await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
               
               for (const event of filteredEvents) {

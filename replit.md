@@ -461,6 +461,13 @@ Changelog:
   - Improved voice message context detection to distinguish between music questions and event searches
   - Enhanced keyword filtering to avoid false positives for children events during music consultation
   - Active music dialog now takes precedence over automatic keyword detection in voice messages
+- July 09, 2025. Enhanced cascading clarification system with multiple month selection support
+  - Added support for multiple month selection through "и", "или", "," conjunctions
+  - Implemented parsing of multiple months without conjunctions (e.g., "сентябрь октябрь")
+  - Added voice recognition error handling for common month name mistakes ("синтябрь" → "сентябрь")
+  - Enhanced user experience with proper grammatical forms in response messages
+  - Fixed cascading dialog to properly handle user responses instead of treating them as new searches
+  - System now correctly processes "Сентябрь и октябрь" as response to month selection prompt
 ```
 
 ## User Preferences
