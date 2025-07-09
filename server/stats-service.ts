@@ -107,7 +107,7 @@ export class StatsService {
           users: count(sql`DISTINCT ${botStats.userId}`),
         })
         .from(botStats)
-        .where(sql`${botStats.timestamp} >= NOW() - INTERVAL '${days} days'`)
+        .where(sql`${botStats.timestamp} >= NOW() - INTERVAL '7 days'`)
         .groupBy(sql`DATE(${botStats.timestamp})`)
         .orderBy(sql`DATE(${botStats.timestamp})`);
 
