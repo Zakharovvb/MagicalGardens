@@ -496,6 +496,12 @@ Changelog:
   - Combined "🎵 Задать вопрос о музыке" and "↺ Главное меню" buttons into single row
   - Reduced total keyboard rows from 5 to 4 for more compact interface
   - Maintained all functionality while improving visual organization
+- July 09, 2025. Enhanced cascading dialog system and month parsing
+  - Fixed cascading dialog logic to prevent duplicate searches during active dialogs
+  - Added comprehensive month declension support (сентябрь/сентября/сентябре)
+  - Improved voice recognition error handling for artist names and months
+  - Enhanced complex query processing with proper priority handling
+  - System now correctly handles voice responses in cascading refinement dialogs
 ```
 
 ## User Preferences
