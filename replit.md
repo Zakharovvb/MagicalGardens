@@ -384,6 +384,13 @@ Changelog:
   - Enhanced search algorithm with exact word matching using comprehensive delimiters
   - Genre search now filters from 16 initial "рок" results to 2 relevant rock concerts
   - System successfully distinguishes between genuine rock events and incidental word occurrences
+- July 09, 2025. Completed comprehensive rock genre filtering with white and black lists
+  - Implemented strict filtering that applies to both title/description matches and genre field matches
+  - Added comprehensive black list: спектакли, сказки, детские программы, неоклассика, барокко, романс, симфония
+  - System now correctly excludes "ГЛОРИЯ. НЕОКЛАССИКА" and "МАУГЛИ" from rock search results
+  - Rock search refined from 16 to 8 events, showing only authentic rock concerts
+  - Cascading refinement works properly with filtered results (October shows 1 rock event)
+  - Genre search accuracy significantly improved with dual-layer filtering system
 ```
 
 ## User Preferences
