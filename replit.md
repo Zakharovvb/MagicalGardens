@@ -338,6 +338,18 @@ Changelog:
   - Improved refinement suggestions to show all available dates without "ещё X дат..."
   - System successfully identifies and displays theatre events: "НОЧЬ ПЕРЕД РОЖДЕСТВОМ" and "ФЛОРЕНТИЙСКИЕ НОЧИ"
   - Priority filtering now works correctly for queries like "спектакль в сентябре"
+- July 09, 2025. Added comprehensive artist name recognition with typo handling
+  - Added 40+ new artist names from Google Sheets data with common misspellings
+  - Enhanced synonym system with voice recognition error compensation
+  - Added support for full names and nicknames: "Юлия Давыдова", "Ирина Русу", "Дарья Игонина"
+  - Implemented typo variations for all performers: "Шомина"/"Шамина", "Исаченко"/"Исачонко"
+  - Added group name synonyms: "Дальний Восток", "Солисты филармонии", "Творческое объединение"
+  - Voice recognition now handles mispronunciations and transcription errors
+- July 09, 2025. Improved user experience with refinement suggestions
+  - Changed threshold from 3 to 1 event for showing refinement suggestions
+  - System now asks clarifying questions instead of overwhelming with all events
+  - Users get guided selection process for better event discovery
+  - Reduced information overload while maintaining full search capability
 ```
 
 ## User Preferences
