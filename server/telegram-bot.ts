@@ -3144,23 +3144,48 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
   }
 
   private async handleAdminStats(adminChatId: number) {
-    const totalUsers = this.userIds.size;
-    const activeContexts = this.userContexts.size;
-    
-    const stats = `📊 **Статистика бота:**
+    try {
+      const totalUsers = this.userIds.size;
+      const activeContexts = this.userContexts.size;
+      
+      // Получаем детальную статистику из базы данных
+      const dbStats = await statsService.getAdminStats();
+      
+      const stats = `📊 **Статистика бота:**
 
 👥 Всего пользователей: ${totalUsers}
 💬 Активных диалогов: ${activeContexts}
 🤖 Статус: Работает
 ⏰ Время работы: ${new Date().toLocaleString('ru-RU')}
 
+📊 **Статистика из базы данных:**
+📝 Всего взаимодействий: ${dbStats.totalInteractions}
+👤 Уникальных пользователей: ${dbStats.uniqueUsers}
+🔍 Поисковых запросов: ${dbStats.searchQueries}
+🎵 Музыкальных консультаций: ${dbStats.musicConsultations}
+📢 Активных пользователей за 24ч: ${dbStats.activeUsersToday}
+
+📈 **Типы сообщений:**
+💬 Текстовые: ${dbStats.messageTypes.text || 0}
+🎤 Голосовые: ${dbStats.messageTypes.voice || 0}
+🎥 Видео: ${dbStats.messageTypes.video_note || 0}
+🔘 Кнопки: ${dbStats.messageTypes.button || 0}
+
 📝 **Админские команды:**
 /admin_broadcast <текст> - Рассылка всем
 /admin_stats - Статистика
 /admin_maintenance_on - Режим техобслуживания
-/admin_maintenance_off - Отключить техобслуживание`;
+/admin_maintenance_off - Отключить техобслуживание
 
-    await this.bot.sendMessage(adminChatId, stats, { parse_mode: 'Markdown' });
+🌐 **API доступ:**
+📊 GET /api/stats - Общая статистика
+📈 GET /api/stats/admin - Расширенная статистика`;
+
+      await this.bot.sendMessage(adminChatId, stats, { parse_mode: 'Markdown' });
+    } catch (error) {
+      console.error('Error getting admin stats:', error);
+      await this.bot.sendMessage(adminChatId, 'Ошибка при получении статистики из базы данных');
+    }
   }
 
   private async handleMaintenanceMode(adminChatId: number, enabled: boolean) {
