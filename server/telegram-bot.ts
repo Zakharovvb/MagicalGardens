@@ -1458,8 +1458,24 @@ export class PhilharmonicTelegramBot {
         const isMonthOnlyQuery = hasMonthWord && uniqueKeywords.length === 1 && Object.keys(parsedQuery.filters).length === 0;
         
         // Проверяем комбинированные запросы (коллектив + дополнительные условия)
+        const collectiveKeywords = [
+          // Симфонический оркестр
+          'дальневосточный', 'академический', 'симфонический', 'двасо', 'симфония', 'симфонии',
+          // Русский оркестр народных инструментов
+          'орни', 'русский', 'оркестр', 'народных', 'инструментов', 'народники', 'фольклор',
+          // Хоровая капелла
+          'хоровая', 'капелла', 'хор', 'хору', 'хора', 'вокал', 'пение', 'певцы',
+          // Театр Геликон
+          'геликон', 'театр', 'спектакль', 'спектакли', 'драма', 'комедия', 'постановка',
+          // Ансамбль Глория
+          'глория', 'глори', 'гвори', 'гвория', 'ансамбль', 'камерный', 'камерная',
+          // Другие исполнители
+          'солист', 'солисты', 'дуэт', 'трио', 'квартет', 'квинтет', 'октет', 'нонет',
+          'творческое', 'объединение', 'коллектив', 'музыканты', 'артисты'
+        ];
+        
         const hasCollectiveKeyword = uniqueKeywords.some(keyword => 
-          ['дальневосточный', 'академический', 'симфонический', 'орни', 'русский', 'оркестр', 'народных', 'инструментов', 'хоровая', 'капелла', 'геликон', 'театр', 'глория'].includes(keyword.toLowerCase())
+          collectiveKeywords.includes(keyword.toLowerCase())
         );
         
         const isComplexQuery = hasCollectiveKeyword && (hasChildrenKeyword || hasPushkinKeyword || hasMonthWord);
@@ -1496,9 +1512,16 @@ export class PhilharmonicTelegramBot {
             // Находим пересечение: события коллектива ИЗ детских мероприятий
             baseEvents = childrenEvents.filter(childEvent => {
               const searchText = `${childEvent.title} ${childEvent.artist} ${childEvent.description}`.toLowerCase();
-              return parsedQuery.keywords.some(keyword => 
+              
+              // Проверяем прямое совпадение ключевых слов
+              const directMatch = parsedQuery.keywords.some(keyword => 
                 searchText.includes(keyword.toLowerCase())
               );
+              
+              // Проверяем совпадение с синонимами коллективов
+              const synonymMatch = this.checkCollectiveSynonyms(searchText, parsedQuery.keywords);
+              
+              return directMatch || synonymMatch;
             });
             
             console.log(`Found ${baseEvents.length} children events matching collective criteria`);
@@ -1512,9 +1535,16 @@ export class PhilharmonicTelegramBot {
             // Находим пересечение: события коллектива ИЗ Пушкинской карты
             baseEvents = pushkinEvents.filter(pushkinEvent => {
               const searchText = `${pushkinEvent.title} ${pushkinEvent.artist} ${pushkinEvent.description}`.toLowerCase();
-              return parsedQuery.keywords.some(keyword => 
+              
+              // Проверяем прямое совпадение ключевых слов
+              const directMatch = parsedQuery.keywords.some(keyword => 
                 searchText.includes(keyword.toLowerCase())
               );
+              
+              // Проверяем совпадение с синонимами коллективов
+              const synonymMatch = this.checkCollectiveSynonyms(searchText, parsedQuery.keywords);
+              
+              return directMatch || synonymMatch;
             });
             
             console.log(`Found ${baseEvents.length} Pushkin card events matching collective criteria`);
@@ -2493,6 +2523,67 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
   }
 
   // Функция для нечеткого поиска коллективов
+  private checkCollectiveSynonyms(searchText: string, keywords: string[]): boolean {
+    const collectiveSynonyms = {
+      // Симфонический оркестр
+      'symphony': ['симфонический', 'дальневосточный', 'академический', 'двасо', 'симфония', 'симфонии'],
+      // Русский оркестр народных инструментов
+      'folk': ['орни', 'русский', 'народных', 'инструментов', 'народники', 'фольклор', 'народная'],
+      // Хоровая капелла
+      'choir': ['хоровая', 'капелла', 'хор', 'вокал', 'пение', 'певцы', 'хору', 'хора'],
+      // Театр Геликон
+      'theater': ['геликон', 'театр', 'спектакль', 'драма', 'комедия', 'театра', 'театральный'],
+      // Ансамбль Глория
+      'gloria': ['глория', 'глори', 'гвори', 'гвория', 'ансамбль', 'камерный', 'камерная'],
+      // Исполнители и солисты
+      'soloists': ['солист', 'солисты', 'исполнитель', 'исполнители', 'артист', 'артисты', 'музыкант', 'музыканты'],
+      // Камерные ансамбли
+      'chamber': ['дуэт', 'трио', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет', 'ансамбль']
+    };
+    
+    // Проверяем совпадения по группам синонимов
+    for (const [group, synonyms] of Object.entries(collectiveSynonyms)) {
+      const hasKeywordFromGroup = keywords.some(keyword => 
+        synonyms.includes(keyword.toLowerCase())
+      );
+      
+      if (hasKeywordFromGroup) {
+        // Если в запросе есть ключевое слово из группы, проверяем совпадение в тексте
+        const textMatchesGroup = synonyms.some(synonym => 
+          searchText.includes(synonym.toLowerCase())
+        );
+        
+        if (textMatchesGroup) {
+          console.log(`Collective synonym match found: ${group} - keyword: ${keywords.join(', ')}`);
+          return true;
+        }
+      }
+    }
+    
+    // Дополнительная проверка для конкретных исполнителей
+    const artistNames = [
+      'давыдова', 'николаева', 'русу', 'игонина', 'шматок', 'коростелёва', 'глория', 'веретенников',
+      'кунцевич', 'плотникова', 'исаченко', 'шомина', 'гренадёров', 'латкин', 'мамедов'
+    ];
+    
+    const hasArtistKeyword = keywords.some(keyword => 
+      artistNames.includes(keyword.toLowerCase())
+    );
+    
+    if (hasArtistKeyword) {
+      const textMatchesArtist = artistNames.some(artist => 
+        searchText.includes(artist.toLowerCase())
+      );
+      
+      if (textMatchesArtist) {
+        console.log(`Artist name match found: ${keywords.join(', ')}`);
+        return true;
+      }
+    }
+    
+    return false;
+  }
+
   private findBestCollectiveMatch(query: string): string | null {
     const lowerQuery = query.toLowerCase();
     

@@ -529,6 +529,15 @@ Changelog:
   - Complex queries bypass standard search flow and use specialized intersection filtering
   - Added comprehensive keyword detection for children events, Pushkin card events, and collective names
   - Improved user experience by providing accurate results for natural language multi-condition queries
+- July 09, 2025. Extended complex query support to all philharmonic collectives and performers
+  - Enhanced collective recognition system to support all major ensembles: ДВАСО, ОРНИ, Хоровая капелла, Геликон, Глория
+  - Added comprehensive synonym mapping for all collective types with morphological variations
+  - Implemented checkCollectiveSynonyms() method for intelligent collective matching across event categories
+  - Added support for individual artist names and chamber ensembles in complex queries
+  - Extended intersection logic to work with any collective + category combination (e.g., "ОРНИ для детей", "Хор пушкинская карта")
+  - Added specialized handling for soloists, chamber groups, and individual performer queries
+  - System now processes natural language queries for all philharmonic performers and ensembles
+  - Enhanced search accuracy with grouped synonym detection for symphony, folk, choir, theater, and chamber music categories
 ```
 
 ## User Preferences
