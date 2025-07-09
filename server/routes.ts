@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertContactSchema, insertMessageSchema } from "@shared/schema";
+import { statsService } from "./stats-service";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Events API
@@ -129,6 +130,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(201).json({ message: "Спасибо за подписку! Мы будем присылать вам информацию о новых мероприятиях." });
     } catch (error) {
       res.status(400).json({ error: "Invalid contact data" });
+    }
+  });
+
+  // Statistics API
+  app.get("/api/stats", async (req, res) => {
+    try {
+      const stats = await statsService.getGeneralStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch stats" });
+    }
+  });
+
+  app.get("/api/stats/admin", async (req, res) => {
+    try {
+      const adminStats = await statsService.getAdminStats();
+      res.json(adminStats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch admin stats" });
     }
   });
 

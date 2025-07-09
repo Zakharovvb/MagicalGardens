@@ -474,6 +474,14 @@ Changelog:
   - Implemented proper context preservation for voice messages in cascading refinement system
   - Voice messages now correctly pass through cascading dialog flow before other processing
   - Successfully tested: voice message "Сентябрь октябрь" properly filtered 4 events from children category
+- July 09, 2025. Implemented comprehensive statistics tracking system for all bot interactions
+  - Added complete PostgreSQL database schema with bot_stats table for usage analytics
+  - Integrated statistics collection into all bot functions: text messages, voice messages, video notes, button clicks
+  - Implemented real-time data collection for user interactions, query types, response metrics, and timestamps
+  - Added statistical tracking for event searches, special category buttons, contact interactions, and system restarts
+  - Created administrator API endpoints at /api/stats and /api/stats/admin for viewing comprehensive usage statistics
+  - Statistics system now tracks user demographics, message types, search patterns, and bot performance metrics
+  - Fully operational analytics infrastructure providing insights into bot usage patterns and user behavior
 ```
 
 ## User Preferences

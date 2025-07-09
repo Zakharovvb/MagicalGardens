@@ -8,6 +8,7 @@ import { FAQ_RESPONSES, generateContactResponse, findBestResponse } from './know
 import { googleSheetsService } from './google-sheets';
 import { voiceHandler } from './voice-handler';
 import { openRouterService } from './openrouter-service';
+import { statsService } from './stats-service';
 import type { Event } from '@shared/schema';
 import fs from 'fs';
 import https from 'https';
@@ -831,6 +832,9 @@ export class PhilharmonicTelegramBot {
 
     console.log(`[handleTextMessage] Processing: "${userText}" from chat: ${chatId}`);
     
+    // Записываем статистику
+    await this.recordUserActivity(msg, 'text', userText);
+    
     // Проверяем админские команды
     if (ADMIN_IDS.includes(chatId)) {
       if (userText.startsWith('/admin_broadcast ')) {
@@ -1209,6 +1213,16 @@ export class PhilharmonicTelegramBot {
         console.log('Searching events with keywords:', parsedQuery.keywords.join(' '), 'and filters:', parsedQuery.filters);
         let events = await storage.searchEvents(parsedQuery.keywords.join(' '), parsedQuery.filters);
         console.log('Found events count:', events.length);
+        
+        // Записываем статистику поиска
+        await this.recordUserActivity(
+          { chat: { id: chatId }, from: { id: chatId, username: '', first_name: '' } } as TelegramBot.Message,
+          'text',
+          userText,
+          'general',
+          'search',
+          events.length
+        );
         
         // Сбрасываем контекст каскадной системы при новом поиске
         let userContext = this.userContexts.get(chatId);
@@ -1658,6 +1672,15 @@ export class PhilharmonicTelegramBot {
 
 
   private async handleContactsAndInfo(chatId: number) {
+    // Записываем статистику использования кнопки
+    await this.recordUserActivity(
+      { chat: { id: chatId }, from: { id: chatId, username: '', first_name: '' } } as TelegramBot.Message,
+      'button',
+      'Связаться с нами',
+      'general',
+      'contact_info'
+    );
+    
     const contactResponse = `🏛️ *Хабаровская краевая филармония*
 
 📞 *Контактная информация:*
@@ -1679,6 +1702,15 @@ export class PhilharmonicTelegramBot {
   }
 
   private async handleAddress(chatId: number) {
+    // Записываем статистику использования кнопки
+    await this.recordUserActivity(
+      { chat: { id: chatId }, from: { id: chatId, username: '', first_name: '' } } as TelegramBot.Message,
+      'button',
+      'Адрес',
+      'general',
+      'address_info'
+    );
+    
     await this.bot.sendMessage(chatId, FAQ_RESPONSES.адрес);
   }
 
@@ -1730,6 +1762,15 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
     try {
       console.log('Fetching Pushkin Card events...');
       
+      // Записываем статистику использования кнопки
+      await this.recordUserActivity(
+        { chat: { id: chatId }, from: { id: chatId, username: '', first_name: '' } } as TelegramBot.Message,
+        'button',
+        'Пушкинская карта',
+        'pushkin',
+        'button_click'
+      );
+      
       // Сбрасываем контекст каскадной системы
       let userContext = this.userContexts.get(chatId);
       if (userContext && userContext.awaitingRefinement) {
@@ -1774,6 +1815,15 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
   private async handleChildrenEvents(chatId: number) {
     try {
       console.log('Fetching children events...');
+      
+      // Записываем статистику использования кнопки
+      await this.recordUserActivity(
+        { chat: { id: chatId }, from: { id: chatId, username: '', first_name: '' } } as TelegramBot.Message,
+        'button',
+        'Детские мероприятия',
+        'children',
+        'button_click'
+      );
       
       // Сбрасываем контекст каскадной системы
       let userContext = this.userContexts.get(chatId);
@@ -2063,6 +2113,15 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
 
   private async handleRestart(chatId: number) {
     console.log('Restarting dialog for user:', chatId);
+    
+    // Записываем статистику использования кнопки
+    await this.recordUserActivity(
+      { chat: { id: chatId }, from: { id: chatId, username: '', first_name: '' } } as TelegramBot.Message,
+      'button',
+      'Начало',
+      'general',
+      'restart'
+    );
     
     // Очищаем контекст пользователя
     this.userContexts.delete(chatId);
@@ -2840,6 +2899,9 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
         return;
       }
 
+      // Записываем статистику
+      await this.recordUserActivity(msg, 'voice', transcribedText);
+
       // ПРИОРИТЕТ 1: Проверяем каскадный диалог уточнения (месяц/жанр)
       const userContext = this.userContexts.get(chatId);
       if (userContext?.awaitingRefinement) {
@@ -3000,6 +3062,9 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
         return;
       }
 
+      // Записываем статистику
+      await this.recordUserActivity(msg, 'video_note', transcribedText);
+
       // ПРИОРИТЕТ: Проверяем активный диалог с музыкальными вопросами
       const userContext = this.userContexts.get(chatId);
       if (userContext?.musicQuestions?.isActive) {
@@ -3125,6 +3190,15 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
 
   // Методы для обработки музыкальных вопросов
   private async handleMusicQuestion(chatId: number) {
+    // Записываем статистику использования кнопки
+    await this.recordUserActivity(
+      { chat: { id: chatId }, from: { id: chatId, username: '', first_name: '' } } as TelegramBot.Message,
+      'button',
+      'Задать вопрос о музыке',
+      'music',
+      'music_consultation'
+    );
+    
     if (!openRouterService.isAvailable()) {
       await this.bot.sendMessage(chatId, 
         'К сожалению, сервис музыкальных консультаций временно недоступен. Попробуйте позже или свяжитесь с нашим оператором.');
@@ -3216,6 +3290,15 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       // Получаем ответ от OpenRouter
       const answer = await openRouterService.askMusicQuestion(question);
       
+      // Записываем статистику музыкального вопроса
+      await this.recordUserActivity(
+        { chat: { id: chatId }, from: { id: chatId, username: '', first_name: '' } } as TelegramBot.Message,
+        'music_question',
+        question,
+        'music',
+        'music_answer'
+      );
+      
       // Увеличиваем счетчик использованных вопросов
       userContext.musicQuestions.used += 1;
       const newRemaining = count - userContext.musicQuestions.used;
@@ -3247,7 +3330,27 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
     }
   }
 
+  private async recordUserActivity(msg: TelegramBot.Message, messageType: string, content: string, queryType?: string, actionType?: string, eventsFound?: number) {
+    try {
+      const user = msg.from;
+      if (!user) return;
 
+      await statsService.recordBotUsage({
+        userId: user.id.toString(),
+        chatId: msg.chat.id.toString(),
+        username: user.username || null,
+        firstName: user.first_name || null,
+        lastName: user.last_name || null,
+        messageType,
+        messageContent: content,
+        queryType: queryType || null,
+        actionType: actionType || null,
+        eventsFound: eventsFound || 0,
+      });
+    } catch (error) {
+      console.error('Error recording user activity:', error);
+    }
+  }
 }
 
 export const telegramBot = new PhilharmonicTelegramBot();
