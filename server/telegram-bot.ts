@@ -616,7 +616,7 @@ interface UserContext {
 }
 
 // Список администраторов (укажите ваш Telegram ID)
-const ADMIN_IDS = [459915410, 5792078184]; // Замените на ваши реальные ID
+const ADMIN_IDS = [459915410, 5792078184]; // Zakhvb, zakharov0073
 
 export class PhilharmonicTelegramBot {
   private bot: TelegramBot | null = null;
@@ -805,6 +805,14 @@ export class PhilharmonicTelegramBot {
     // Обработка всех текстовых сообщений
     this.bot.on('message', async (msg) => {
       console.log('Received message:', msg.text, 'from user:', msg.from?.username || msg.from?.id);
+      
+      // Специальная обработка для команды /admin_stats
+      if (msg.text === '/admin_stats') {
+        console.log(`[ADMIN_STATS] User: ${msg.from?.username || 'unknown'}, ID: ${msg.chat.id}, First name: ${msg.from?.first_name || 'unknown'}`);
+        await this.handleTextMessage(msg);
+        return;
+      }
+      
       if (msg.text && !msg.text.startsWith('/')) {
         await this.handleTextMessage(msg);
       }
