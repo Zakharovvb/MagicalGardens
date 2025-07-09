@@ -601,6 +601,11 @@ interface UserContext {
   lastQuery?: string;
   lastQueryType?: 'general' | 'pushkin' | 'children';
   lastResults?: Event[];
+  awaitingRefinement?: {
+    stage: 'month' | 'genre';
+    originalQuery: string;
+    events: Event[];
+  };
 }
 
 // Список администраторов (укажите ваш Telegram ID)
@@ -843,6 +848,117 @@ export class PhilharmonicTelegramBot {
     }
 
     try {
+      // Проверяем, ждет ли пользователь уточнения
+      const userContext = this.userContexts.get(chatId);
+      if (userContext?.awaitingRefinement) {
+        const refinement = userContext.awaitingRefinement;
+        
+        if (refinement.stage === 'month') {
+          // Пользователь выбрал месяц, теперь применяем фильтрацию
+          const monthMapping = {
+            'январь': '01', 'января': '01',
+            'февраль': '02', 'февраля': '02',
+            'март': '03', 'марта': '03',
+            'апрель': '04', 'апреля': '04',
+            'май': '05', 'мая': '05',
+            'июнь': '06', 'июня': '06',
+            'июль': '07', 'июля': '07',
+            'август': '08', 'августа': '08',
+            'сентябрь': '09', 'сентября': '09',
+            'октябрь': '10', 'октября': '10',
+            'ноябрь': '11', 'ноября': '11',
+            'декабрь': '12', 'декабря': '12'
+          };
+          
+          const selectedMonth = monthMapping[userText.toLowerCase()];
+          if (selectedMonth) {
+            console.log(`User selected month: ${userText} (${selectedMonth})`);
+            
+            // Фильтруем события по выбранному месяцу
+            const filteredEvents = refinement.events.filter(event => {
+              const eventDate = event.date.toLowerCase();
+              const monthNames = {
+                '01': 'января', '02': 'февраля', '03': 'марта', '04': 'апреля',
+                '05': 'мая', '06': 'июня', '07': 'июля', '08': 'августа',
+                '09': 'сентября', '10': 'октября', '11': 'ноября', '12': 'декабря'
+              };
+              const monthName = monthNames[selectedMonth];
+              return monthName && eventDate.includes(monthName);
+            });
+            
+            console.log(`Filtered events by month: ${filteredEvents.length}`);
+            
+            // Переходим к этапу выбора жанра
+            userContext.awaitingRefinement = {
+              stage: 'genre',
+              originalQuery: refinement.originalQuery,
+              events: filteredEvents
+            };
+            
+            // Показываем варианты жанров
+            const uniqueGenres = filteredEvents
+              .map(e => e.genre)
+              .filter((genre, i, arr) => genre && genre !== 'Концерт' && arr.indexOf(genre) === i);
+            
+            if (uniqueGenres.length > 1) {
+              let message = `Найдено ${filteredEvents.length} мероприятий в ${userText.toLowerCase()}.\n\n🎵 **Какой жанр Вас интересует?**\n\n`;
+              
+              uniqueGenres.forEach(genre => {
+                const genreEvents = filteredEvents.filter(event => event.genre === genre);
+                message += `• **${genre}** (${genreEvents.length} мероприятий)\n`;
+              });
+              
+              message += '\n💡 Напишите или скажите жанр, например: "Классическая музыка", "Джаз", "Рок"';
+              
+              await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+              return;
+            } else {
+              // Только один жанр или нет жанров, показываем события
+              userContext.awaitingRefinement = undefined;
+              
+              let message = `🎭 **Найденные мероприятия в ${userText.toLowerCase()}:**\n\n`;
+              await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+              
+              for (const event of filteredEvents) {
+                await this.sendEventCard(chatId, event);
+              }
+              return;
+            }
+          }
+        } else if (refinement.stage === 'genre') {
+          // Пользователь выбрал жанр
+          const selectedGenre = userText.toLowerCase();
+          const filteredEvents = refinement.events.filter(event => 
+            event.genre.toLowerCase().includes(selectedGenre)
+          );
+          
+          if (filteredEvents.length > 0) {
+            console.log(`User selected genre: ${userText}, found ${filteredEvents.length} events`);
+            
+            userContext.awaitingRefinement = undefined;
+            
+            let message = `🎭 **Найденные мероприятия по жанру "${userText}":**\n\n`;
+            await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+            
+            for (const event of filteredEvents) {
+              await this.sendEventCard(chatId, event);
+            }
+            return;
+          } else {
+            // Жанр не найден, показываем все события из предыдущего фильтра
+            userContext.awaitingRefinement = undefined;
+            
+            let message = `🎭 **Все найденные мероприятия:**\n\n`;
+            await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+            
+            for (const event of refinement.events) {
+              await this.sendEventCard(chatId, event);
+            }
+            return;
+          }
+        }
+      }
+
       // Обработка кнопок клавиатуры
       if (userText === '💬 Связаться с нами' || userText === '📞 Связаться с нами') {
         await this.handleContactsAndInfo(chatId);
@@ -1465,6 +1581,17 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
         });
         
         message += '\n💡 Напишите или скажите месяц, например: "июль", "август", "сентябрь"';
+        
+        // Сохраняем контекст ожидания выбора месяца
+        if (!this.userContexts.has(chatId)) {
+          this.userContexts.set(chatId, {});
+        }
+        const userContext = this.userContexts.get(chatId)!;
+        userContext.awaitingRefinement = {
+          stage: 'month',
+          originalQuery: originalQuery,
+          events: filteredEvents
+        };
         
         await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
         return;
