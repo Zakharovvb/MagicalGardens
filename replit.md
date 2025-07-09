@@ -423,9 +423,11 @@ Changelog:
 - July 09, 2025. Enhanced chamber music search with specialized filtering
   - Added specific filtering for "камерная музыка" queries to show only chamber music events
   - System now requires presence of chamber ensemble keywords: трио, дуэт, квартет, квинтет, секстет, октет, нонет
-  - Added detection for "камерные произведения" and "камерные сочинения" in event descriptions
+  - Added detection for "камерные произведения", "камерные сочинения", and "ансамбль камерной музыки" in descriptions
+  - Added venue-based filtering for chamber music events held in "фойе 2 этаж" or "фойе"
   - Expanded synonym system with all chamber music terms for better search accuracy
-  - Chamber music search now excludes events without authentic chamber music content
+  - Removed "Глория" exclusion for chamber music queries since it's a legitimate chamber music ensemble
+  - Chamber music search now correctly finds events with authentic chamber music content
 ```
 
 ## User Preferences

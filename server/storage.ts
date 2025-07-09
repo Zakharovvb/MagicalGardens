@@ -241,12 +241,13 @@ export class MemStorage implements IStorage {
               }
             }
             
-            // Для "камерная" или "камерная музыка" требуем наличие камерных составов
+            // Для "камерная" или "камерная музыка" требуем наличие камерных составов или место проведения "фойе 2 этаж"
             if (queryLower === 'камерная' || queryLower === 'камерная музыка') {
               const chamberKeywords = [
                 'трио', 'дуэт', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет',
                 'камерные произведения', 'камерные сочинения', 'камерная музыка', 'камерный',
-                'камерная программа', 'камерное исполнение', 'камерный состав', 'камерная форма'
+                'камерная программа', 'камерное исполнение', 'камерный состав', 'камерная форма',
+                'ансамбль камерной музыки'
               ];
               
               const hasChamberContent = chamberKeywords.some(keyword => 
@@ -255,24 +256,17 @@ export class MemStorage implements IStorage {
                 event.genre.toLowerCase().includes(keyword)
               );
               
-              if (!hasChamberContent) {
-                console.log(`Excluded event "${event.title}" - no chamber music keywords found`);
+              // Проверяем место проведения - фойе 2 этаж также указывает на камерную музыку
+              const hasChamberVenue = event.venue.toLowerCase().includes('фойе 2 этаж') || 
+                                     event.venue.toLowerCase().includes('фойе') ||
+                                     event.venue.toLowerCase().includes('2 этаж');
+              
+              if (!hasChamberContent && !hasChamberVenue) {
+                console.log(`Excluded event "${event.title}" - no chamber music keywords or venue found`);
                 return false;
               }
               
-              // Дополнительно исключаем "Глория" для камерной музыки
-              const excludePatterns = ['глория'];
-              
-              const hasExcludedContent = excludePatterns.some(pattern => 
-                event.title.toLowerCase().includes(pattern) ||
-                event.description.toLowerCase().includes(pattern) ||
-                event.artist.toLowerCase().includes(pattern)
-              );
-              
-              if (hasExcludedContent) {
-                console.log(`Excluded chamber music event "${event.title}" - contains excluded pattern`);
-                return false;
-              }
+              console.log(`Chamber music event "${event.title}" passed filtering - has content: ${hasChamberContent}, has venue: ${hasChamberVenue}`);
             }
             
             return true;
