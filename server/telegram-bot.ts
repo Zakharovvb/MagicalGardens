@@ -1396,9 +1396,15 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
     // Дополнительная фильтрация по месяцу
     if (targetMonth) {
       filteredEvents = filteredEvents.filter(event => {
-        const eventDate = event.date;
-        // Ищем месяц в формате "MM" в дате
-        return eventDate.includes(`.${targetMonth}.`) || eventDate.includes(`-${targetMonth}-`);
+        const eventDate = event.date.toLowerCase();
+        // Ищем месяц в формате русского названия
+        const monthNames = {
+          '01': 'января', '02': 'февраля', '03': 'марта', '04': 'апреля',
+          '05': 'мая', '06': 'июня', '07': 'июля', '08': 'августа',
+          '09': 'сентября', '10': 'октября', '11': 'ноября', '12': 'декабря'
+        };
+        const monthName = monthNames[targetMonth];
+        return monthName && eventDate.includes(monthName);
       });
     }
 
@@ -1408,6 +1414,8 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
     
     // Этап 1: Если месяц не указан, предлагаем выбрать месяц
     if (!hasMonthWord) {
+      console.log('Stage 1: No month word detected, analyzing available months...');
+      
       // Анализируем доступные месяцы
       const eventMonths = new Set();
       const monthNames = {
@@ -1417,16 +1425,25 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       };
       
       filteredEvents.forEach(event => {
-        const dateMatch = event.date.match(/(\d{2})\.(\d{2})\.(\d{4})/);
-        if (dateMatch) {
-          const month = dateMatch[2];
-          if (monthNames[month]) {
-            eventMonths.add(monthNames[month]);
+        // Парсим даты в формате "27 августа 2025"
+        const russianMonths = {
+          'января': 'январь', 'февраля': 'февраль', 'марта': 'март', 'апреля': 'апрель',
+          'мая': 'май', 'июня': 'июнь', 'июля': 'июль', 'августа': 'август',
+          'сентября': 'сентябрь', 'октября': 'октябрь', 'ноября': 'ноябрь', 'декабря': 'декабрь'
+        };
+        
+        const dateStr = event.date.toLowerCase();
+        Object.keys(russianMonths).forEach(monthKey => {
+          if (dateStr.includes(monthKey)) {
+            const monthName = russianMonths[monthKey];
+            eventMonths.add(monthName);
+            console.log(`Found event in month: ${monthName} (${event.title})`);
           }
-        }
+        });
       });
       
       const availableMonths = Array.from(eventMonths).sort();
+      console.log(`Available months: ${availableMonths.join(', ')} (count: ${availableMonths.length})`);
       
       if (availableMonths.length > 1) {
         let message = `Найдено ${filteredEvents.length} мероприятий по запросу "${originalQuery}".\n\n`;
@@ -1434,12 +1451,15 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
         
         availableMonths.forEach(month => {
           const monthEvents = filteredEvents.filter(event => {
-            const dateMatch = event.date.match(/(\d{2})\.(\d{2})\.(\d{4})/);
-            if (dateMatch) {
-              const eventMonth = dateMatch[2];
-              return monthNames[eventMonth] === month;
-            }
-            return false;
+            const dateStr = event.date.toLowerCase();
+            const monthVariations = {
+              'январь': ['января'], 'февраль': ['февраля'], 'март': ['марта'], 'апрель': ['апреля'],
+              'май': ['мая'], 'июнь': ['июня'], 'июль': ['июля'], 'август': ['августа'],
+              'сентябрь': ['сентября'], 'октябрь': ['октября'], 'ноябрь': ['ноября'], 'декабрь': ['декабря']
+            };
+            
+            const variations = monthVariations[month] || [];
+            return variations.some(variation => dateStr.includes(variation));
           });
           message += `• **${month.charAt(0).toUpperCase() + month.slice(1)}** (${monthEvents.length} мероприятий)\n`;
         });
