@@ -1389,71 +1389,99 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       });
     }
 
-    // Анализируем доступные фильтры
-    const uniqueDates = filteredEvents.map(e => e.date).filter((date, i, arr) => arr.indexOf(date) === i).sort();
-    const uniqueVenues = filteredEvents.map(e => e.venue).filter((venue, i, arr) => venue && arr.indexOf(venue) === i);
-    const uniqueGenres = filteredEvents.map(e => e.genre).filter((genre, i, arr) => genre && genre !== 'Концерт' && arr.indexOf(genre) === i);
-    const uniqueArtists = filteredEvents.map(e => e.artist).filter((artist, i, arr) => artist && arr.indexOf(artist) === i);
-
-    let message = `Найдено ${filteredEvents.length} мероприятий по запросу "${originalQuery}".\n\n`;
-    message += '🔍 Уточните поиск:\n\n';
-
-    // Предлагаем даты (все доступные)
-    if (uniqueDates.length > 1) {
-      message += '📅 **По дате:**\n';
-      uniqueDates.forEach(date => {
-        message += `• ${date}\n`;
-      });
-      message += '\n';
-    }
-
-    // Предлагаем коллективы (первые 3)
-    if (uniqueArtists.length > 1) {
-      message += '🎭 **По коллективу:**\n';
-      uniqueArtists.slice(0, 3).forEach(artist => {
-        message += `• ${artist}\n`;
-      });
-      if (uniqueArtists.length > 3) {
-        message += `• и ещё ${uniqueArtists.length - 3} коллективов...\n`;
-      }
-      message += '\n';
-    }
-
-    // Предлагаем жанры (первые 3)
-    if (uniqueGenres.length > 1) {
-      message += '🎵 **По жанру:**\n';
-      uniqueGenres.slice(0, 3).forEach(genre => {
-        message += `• ${genre}\n`;
-      });
-      if (uniqueGenres.length > 3) {
-        message += `• и ещё ${uniqueGenres.length - 3} жанров...\n`;
-      }
-      message += '\n';
-    }
-
-    // Предлагаем места (первые 2)
-    if (uniqueVenues.length > 1) {
-      message += '📍 **По месту:**\n';
-      uniqueVenues.slice(0, 2).forEach(venue => {
-        message += `• ${venue}\n`;
-      });
-      if (uniqueVenues.length > 2) {
-        message += `• и ещё ${uniqueVenues.length - 2} мест...\n`;
-      }
-      message += '\n';
-    }
-
-    message += '💡 Напишите или скажите конкретную дату, название коллектива или жанр для уточнения поиска.\n';
-    message += 'Например: "5 июля", "Хоровая капелла", "Джаз"';
-
-    await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+    // КАСКАДНАЯ СИСТЕМА УТОЧНЕНИЙ
+    // Проверяем наличие месяца в запросе
+    const hasMonthWord = Object.keys(monthMapping).some(month => originalQuery.toLowerCase().includes(month));
     
-    // Если есть приоритетные слова, показываем только отфильтрованные события
-    if (hasPriorityWord && filteredEvents.length > 0) {
-      console.log(`Showing ${filteredEvents.length} filtered events for priority query`);
+    // Этап 1: Если месяц не указан, предлагаем выбрать месяц
+    if (!hasMonthWord) {
+      // Анализируем доступные месяцы
+      const eventMonths = new Set();
+      const monthNames = {
+        '01': 'январь', '02': 'февраль', '03': 'март', '04': 'апрель',
+        '05': 'май', '06': 'июнь', '07': 'июль', '08': 'август',
+        '09': 'сентябрь', '10': 'октябрь', '11': 'ноябрь', '12': 'декабрь'
+      };
+      
+      filteredEvents.forEach(event => {
+        const dateMatch = event.date.match(/(\d{2})\.(\d{2})\.(\d{4})/);
+        if (dateMatch) {
+          const month = dateMatch[2];
+          if (monthNames[month]) {
+            eventMonths.add(monthNames[month]);
+          }
+        }
+      });
+      
+      const availableMonths = Array.from(eventMonths).sort();
+      
+      if (availableMonths.length > 1) {
+        let message = `Найдено ${filteredEvents.length} мероприятий по запросу "${originalQuery}".\n\n`;
+        message += '📅 **В каком месяце Вас интересуют мероприятия?**\n\n';
+        
+        availableMonths.forEach(month => {
+          const monthEvents = filteredEvents.filter(event => {
+            const dateMatch = event.date.match(/(\d{2})\.(\d{2})\.(\d{4})/);
+            if (dateMatch) {
+              const eventMonth = dateMatch[2];
+              return monthNames[eventMonth] === month;
+            }
+            return false;
+          });
+          message += `• **${month.charAt(0).toUpperCase() + month.slice(1)}** (${monthEvents.length} мероприятий)\n`;
+        });
+        
+        message += '\n💡 Напишите или скажите месяц, например: "июль", "август", "сентябрь"';
+        
+        await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+        return;
+      }
+    }
+    
+    // Этап 2: Если месяц указан, но жанр не указан, предлагаем выбрать жанр
+    if (hasMonthWord || targetMonth) {
+      const uniqueGenres = filteredEvents
+        .map(e => e.genre)
+        .filter((genre, i, arr) => genre && genre !== 'Концерт' && arr.indexOf(genre) === i);
+      
+      if (uniqueGenres.length > 1) {
+        let message = `Найдено ${filteredEvents.length} мероприятий`;
+        if (targetMonth) {
+          const monthName = Object.keys(monthMapping).find(key => monthMapping[key] === targetMonth);
+          message += ` в ${monthName}`;
+        }
+        message += `.\n\n🎵 **Какой жанр Вас интересует?**\n\n`;
+        
+        uniqueGenres.forEach(genre => {
+          const genreEvents = filteredEvents.filter(event => event.genre === genre);
+          message += `• **${genre}** (${genreEvents.length} мероприятий)\n`;
+        });
+        
+        message += '\n💡 Напишите или скажите жанр, например: "Классическая музыка", "Джаз", "Рок"';
+        
+        await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+        return;
+      }
+    }
+    
+    // Этап 3: Если месяц и жанр указаны (или доступен только один вариант), показываем события
+    if (filteredEvents.length > 0) {
+      console.log(`Showing ${filteredEvents.length} filtered events for cascading refinement`);
+      
+      let message = `🎭 **Найденные мероприятия`;
+      if (targetMonth) {
+        const monthName = Object.keys(monthMapping).find(key => monthMapping[key] === targetMonth);
+        message += ` в ${monthName}`;
+      }
+      message += `:**\n\n`;
+      
+      await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+      
       for (const event of filteredEvents) {
         await this.sendEventCard(chatId, event);
       }
+    } else {
+      await this.bot.sendMessage(chatId, 'К сожалению, по вашему запросу мероприятий не найдено. Попробуйте изменить критерии поиска.');
     }
   }
 

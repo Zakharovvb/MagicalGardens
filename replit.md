@@ -350,6 +350,13 @@ Changelog:
   - System now asks clarifying questions instead of overwhelming with all events
   - Users get guided selection process for better event discovery
   - Reduced information overload while maintaining full search capability
+- July 09, 2025. Implemented cascading clarification system for better user experience
+  - Stage 1: Month selection - system asks which month user is interested in
+  - Stage 2: Genre selection - after month chosen, system asks for genre preference
+  - Stage 3: Event display - shows filtered events based on month and genre
+  - Eliminates overwhelming date lists by organizing search into logical steps
+  - Each stage shows count of available events to help user make informed choices
+  - Natural progression: "Рок" → "Август" → "Джаз" → specific concert cards
 ```
 
 ## User Preferences
