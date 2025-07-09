@@ -538,6 +538,14 @@ Changelog:
   - Added specialized handling for soloists, chamber groups, and individual performer queries
   - System now processes natural language queries for all philharmonic performers and ensembles
   - Enhanced search accuracy with grouped synonym detection for symphony, folk, choir, theater, and chamber music categories
+- July 09, 2025. Fixed Russian folk orchestra recognition in complex queries
+  - Removed conflicting synonym mapping 'русс': 'русу' that incorrectly converted "Русского оркестра" to performer name
+  - Added proper synonym mapping for Russian folk orchestra: 'русского оркестра' → 'русский оркестр'
+  - Enhanced expandQueryWithSynonyms() with comprehensive ORNI (Russian folk orchestra) synonym support
+  - Added morphological variations: 'русском оркестре', 'народный оркестр', 'народники', 'фольклор'
+  - Fixed complex query processing for voice messages about Russian folk orchestra events
+  - System now correctly processes queries like "Детский концерт Русского оркестра" as collective + children intersection
+  - Resolved issue where voice recognition converted folk orchestra references to individual performer names
 ```
 
 ## User Preferences
