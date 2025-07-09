@@ -1086,7 +1086,7 @@ export class PhilharmonicTelegramBot {
           // Обновляем события для дальнейшей обработки
           events = filteredEvents;
           
-          if (events.length > 1) {
+          if (events.length > 3) {
             console.log(`Showing refinement for ${events.length} filtered priority events`);
             await this.sendRefinementSuggestion(chatId, events, userText);
             return;
@@ -1099,7 +1099,7 @@ export class PhilharmonicTelegramBot {
 
         // Если запрос был общим (но не жанровым и не приоритетным) и результатов мало/нет, предлагаем показать все события
         if (this.isGeneralQuery(userText) && !this.isShowAllQuery(userText) && !isSpecificGenreQuery && !hasPriorityWord && !hasMonthWord) {
-          if (events.length > 1) {
+          if (events.length > 3) {
             // Много результатов - предлагаем уточнение
             await this.sendRefinementSuggestion(chatId, events, userText);
             return;
@@ -1128,8 +1128,8 @@ export class PhilharmonicTelegramBot {
         //   console.log('Voice response not available:', (voiceError as Error).message);
         // }
 
-        // Применяем каскадную систему для любого количества событий больше 1
-        if (events.length > 1) {
+        // Применяем каскадную систему для любого количества событий больше 3
+        if (events.length > 3) {
           console.log(`Applying cascading refinement for ${events.length} events`);
           await this.sendRefinementSuggestion(chatId, events, userText);
           return;
@@ -1246,7 +1246,7 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       }
 
       // Если много событий, предлагаем уточнение
-      if (events.length > 1) {
+      if (events.length > 3) {
         await this.sendRefinementSuggestion(chatId, events, 'Пушкинская карта');
         return;
       }
@@ -1284,7 +1284,7 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       }
 
       // Если много событий, предлагаем уточнение
-      if (events.length > 1) {
+      if (events.length > 3) {
         await this.sendRefinementSuggestion(chatId, events, 'Детские мероприятия');
         return;
       }

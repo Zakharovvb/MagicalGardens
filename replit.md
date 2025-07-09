@@ -360,6 +360,13 @@ Changelog:
   - Applied cascading system to all search results (>1 event) including special categories
   - Fixed overflow issue where Пушкинская карта showed all 62 events without refinement
   - All search types now use same cascading refinement: regular search, Pushkin Card, Children events
+- July 09, 2025. Fixed cascading clarification threshold and improved genre search accuracy
+  - Changed clarification threshold from >1 to >3 events to reduce unnecessary questions
+  - Implemented smart genre-based search with priority for genre field in music queries
+  - Added comprehensive musical genre detection: рок, джаз, блюз, классика, кроссовер, фолк, etc.
+  - Genre searches now prioritize genre field over title/description for more accurate results  
+  - Fixed "рок" search to return only relevant rock music events (1 event) instead of all events containing "рок"
+  - Applied improved search logic to all search types while maintaining cascading refinement for >3 results
 ```
 
 ## User Preferences

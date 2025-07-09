@@ -188,12 +188,46 @@ export class MemStorage implements IStorage {
     const queryLower = query.toLowerCase();
     
     return allEvents.filter(event => {
-      // Text search
-      const matchesQuery = !query || 
-        event.title.toLowerCase().includes(queryLower) ||
-        event.artist.toLowerCase().includes(queryLower) ||
-        event.description.toLowerCase().includes(queryLower) ||
-        event.genre.toLowerCase().includes(queryLower);
+      // Smart genre-based search
+      const matchesQuery = !query || (() => {
+        // Список музыкальных жанров для точного поиска
+        const musicGenres = [
+          'рок', 'джаз', 'блюз', 'классика', 'кроссовер', 'фолк', 'фольклор',
+          'симфония', 'камерная', 'хор', 'вокал', 'инструментальная', 'оркестр',
+          'металл', 'панк', 'альтернатива', 'гранж', 'хард', 'свинг', 'бибоп',
+          'фьюжн', 'соул', 'фанк', 'латин', 'смут'
+        ];
+        
+        // Проверяем, является ли запрос музыкальным жанром
+        const isGenreQuery = musicGenres.some(genre => 
+          queryLower.includes(genre) || genre.includes(queryLower)
+        );
+        
+        if (isGenreQuery) {
+          // Для жанровых запросов сначала точное совпадение в genre, потом в остальных полях
+          const genreMatch = event.genre.toLowerCase().includes(queryLower);
+          const titleMatch = event.title.toLowerCase().includes(queryLower);
+          const descriptionMatch = event.description.toLowerCase().includes(queryLower);
+          
+          // Если есть точное совпадение в жанре, приоритет высокий
+          if (genreMatch) {
+            return true;
+          }
+          
+          // Если нет совпадения в жанре, ищем в названии и описании только для коротких жанровых запросов
+          if (queryLower.length <= 4) { // "рок", "джаз", "блюз"
+            return titleMatch && (titleMatch || descriptionMatch);
+          }
+          
+          return titleMatch || descriptionMatch;
+        } else {
+          // Для остальных запросов обычный поиск
+          return event.title.toLowerCase().includes(queryLower) ||
+                 event.artist.toLowerCase().includes(queryLower) ||
+                 event.description.toLowerCase().includes(queryLower) ||
+                 event.genre.toLowerCase().includes(queryLower);
+        }
+      })();
       
       // Genre filter
       const matchesGenre = !filters?.genre || 
