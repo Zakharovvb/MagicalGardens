@@ -397,6 +397,12 @@ Changelog:
   - Enhanced refinement logic to search by genre, artist, or event title
   - Improved user experience with natural progression: month → genre/artist → specific events
   - Added "Глория" exclusions for chamber music searches to prevent incorrect genre classification
+- July 09, 2025. Fixed theatrical event filtering to exclude rock music from theater queries
+  - Implemented proper genre separation: Филармонический театр "Геликон" shows only classical, literature, and theatrical events
+  - Added rock music exclusion for theatrical queries (спектакль, театр, геликон)
+  - Corrected synonym system to avoid mixing rock concerts with theatrical performances
+  - Enhanced priority word filtering to maintain genre integrity
+  - System now correctly distinguishes between musical genres and theatrical productions
 ```
 
 ## User Preferences

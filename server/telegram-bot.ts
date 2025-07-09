@@ -1418,10 +1418,16 @@ export class PhilharmonicTelegramBot {
                 event.artist?.toLowerCase().includes('геликон') ||
                 event.artist?.toLowerCase().includes('театр');
               
-              if (isTheatrical) {
+              // Исключаем рок-события для театральных запросов
+              const isRockEvent = event.genre?.toLowerCase().includes('рок') ||
+                event.title?.toLowerCase().includes('рок') ||
+                event.description?.toLowerCase().includes('рок-музыка') ||
+                event.description?.toLowerCase().includes('rock');
+              
+              if (isTheatrical && !isRockEvent) {
                 console.log(`Found theatrical event: ${event.title} - ${event.artist}`);
               }
-              return isTheatrical;
+              return isTheatrical && !isRockEvent;
             });
             console.log(`After theatrical filtering: ${filteredEvents.length} events`);
           }
@@ -1797,14 +1803,22 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
     let filteredEvents = events;
     if (hasPriorityWord) {
       // Показываем только театральные события для театральных запросов
-      filteredEvents = events.filter(event => 
-        event.venue?.toLowerCase().includes('геликон') || 
-        event.title?.toLowerCase().includes('геликон') ||
-        event.title?.toLowerCase().includes('спектакль') ||
-        event.description?.toLowerCase().includes('спектакль') ||
-        event.description?.toLowerCase().includes('сказка') ||
-        event.description?.toLowerCase().includes('театр')
-      );
+      filteredEvents = events.filter(event => {
+        const isTheatrical = event.venue?.toLowerCase().includes('геликон') || 
+          event.title?.toLowerCase().includes('геликон') ||
+          event.title?.toLowerCase().includes('спектакль') ||
+          event.description?.toLowerCase().includes('спектакль') ||
+          event.description?.toLowerCase().includes('сказка') ||
+          event.description?.toLowerCase().includes('театр');
+        
+        // Исключаем рок-события для театральных запросов
+        const isRockEvent = event.genre?.toLowerCase().includes('рок') ||
+          event.title?.toLowerCase().includes('рок') ||
+          event.description?.toLowerCase().includes('рок-музыка') ||
+          event.description?.toLowerCase().includes('rock');
+        
+        return isTheatrical && !isRockEvent;
+      });
     }
     
     // Дополнительная фильтрация по месяцу
