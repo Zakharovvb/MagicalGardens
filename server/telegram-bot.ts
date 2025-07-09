@@ -893,14 +893,22 @@ export class PhilharmonicTelegramBot {
     
     // Проверяем админские команды
     if (userText === '/admin_stats') {
-      console.log(`Admin command attempt from user: ${msg.from?.username || 'unknown'}, ID: ${chatId}`);
-      console.log(`Current admin IDs: ${ADMIN_IDS.join(', ')}`);
+      console.log(`[ADMIN_STATS] Command received from user: ${msg.from?.username || 'unknown'}, ID: ${chatId}`);
+      console.log(`[ADMIN_STATS] Current admin IDs: ${ADMIN_IDS.join(', ')}`);
+      console.log(`[ADMIN_STATS] User ID ${chatId} is admin: ${ADMIN_IDS.includes(chatId)}`);
       
       if (ADMIN_IDS.includes(chatId)) {
-        await this.handleAdminStats(chatId);
+        console.log(`[ADMIN_STATS] Admin access granted for user: ${chatId}`);
+        try {
+          await this.handleAdminStats(chatId);
+          console.log(`[ADMIN_STATS] Stats sent successfully to user: ${chatId}`);
+        } catch (error) {
+          console.error(`[ADMIN_STATS] Error sending stats to user ${chatId}:`, error);
+          await this.bot.sendMessage(chatId, '❌ Ошибка при получении статистики.');
+        }
         return;
       } else {
-        console.log(`Access denied for user ID: ${chatId}`);
+        console.log(`[ADMIN_STATS] Access denied for user ID: ${chatId}`);
         await this.bot.sendMessage(chatId, '❌ Доступ запрещен. Команда доступна только администраторам.');
         return;
       }
