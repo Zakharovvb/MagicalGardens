@@ -1116,26 +1116,70 @@ export class PhilharmonicTelegramBot {
               // Обрабатываем сложный запрос как новый поиск
               console.log(`Complex query detected in cascading dialog: "${userText}"`);
               
-              // Извлекаем ключевые слова из сложного запроса
-              const complexKeywords = [];
-              
-              // Проверяем исполнителей
-              if (selectedText.includes('гвори') || selectedText.includes('глори')) {
-                complexKeywords.push('глория');
-              }
-              if (selectedText.includes('симфонический')) {
-                complexKeywords.push('дальневосточный академический симфонический');
-              }
-              if (selectedText.includes('детей') || selectedText.includes('детск')) {
-                complexKeywords.push('детские');
-              }
-              
-              // Фильтруем по ключевым словам
-              if (complexKeywords.length > 0) {
-                filteredEvents = refinement.events.filter(event => {
-                  const searchText = `${event.title} ${event.artist} ${event.description}`.toLowerCase();
-                  return complexKeywords.some(keyword => searchText.includes(keyword));
-                });
+              // Специальная обработка для кнопок специальных категорий
+              if (selectedText === '🌟 для детей' || selectedText === 'для детей') {
+                // Получаем детские мероприятия для данного месяца
+                console.log('Fetching children events for cascading dialog');
+                const childrenEvents = await googleSheetsService.fetchChildrenEvents();
+                
+                // Получаем текущий месяц из оригинального запроса
+                const currentMonth = refinement.originalQuery.toLowerCase();
+                console.log(`Current month from original query: ${currentMonth}`);
+                
+                // Определяем месяц для фильтрации
+                let monthNum = '';
+                const monthMapping = {
+                  'сентябрь': '09', 'сентября': '09', 'сентябре': '09',
+                  'октябрь': '10', 'октября': '10', 'октябре': '10',
+                  'ноябрь': '11', 'ноября': '11', 'ноябре': '11',
+                  'декабрь': '12', 'декабря': '12', 'декабре': '12'
+                };
+                
+                for (const [month, num] of Object.entries(monthMapping)) {
+                  if (currentMonth.includes(month)) {
+                    monthNum = num;
+                    break;
+                  }
+                }
+                
+                if (monthNum) {
+                  // Фильтруем детские мероприятия по месяцу
+                  const monthNames = {
+                    '09': 'сентября', '10': 'октября', '11': 'ноября', '12': 'декабря'
+                  };
+                  const monthName = monthNames[monthNum];
+                  
+                  if (monthName) {
+                    filteredEvents = childrenEvents.filter(event => {
+                      const eventDate = event.date.toLowerCase();
+                      return eventDate.includes(monthName);
+                    });
+                    console.log(`Filtered children events for ${monthName}: ${filteredEvents.length}`);
+                  }
+                } else {
+                  // Если месяц не определен, показываем все детские мероприятия
+                  filteredEvents = childrenEvents;
+                  console.log(`All children events: ${filteredEvents.length}`);
+                }
+              } else {
+                // Обычная обработка других сложных запросов
+                const complexKeywords = [];
+                
+                // Проверяем исполнителей
+                if (selectedText.includes('гвори') || selectedText.includes('глори')) {
+                  complexKeywords.push('глория');
+                }
+                if (selectedText.includes('симфонический')) {
+                  complexKeywords.push('дальневосточный академический симфонический');
+                }
+                
+                // Фильтруем по ключевым словам
+                if (complexKeywords.length > 0) {
+                  filteredEvents = refinement.events.filter(event => {
+                    const searchText = `${event.title} ${event.artist} ${event.description}`.toLowerCase();
+                    return complexKeywords.some(keyword => searchText.includes(keyword));
+                  });
+                }
               }
             } else {
               // Обычная фильтрация для простых запросов

@@ -512,6 +512,14 @@ Changelog:
   - System now handles network reconnection after long disconnections (laptop sleep) with automatic retry mechanism
   - Fixed duplicate keyword generation in search queries ("ноябрь", "ноябрь" → "ноябрь")
   - Enhanced voice message transcription cleanup with punctuation removal for better search matching
+- July 09, 2025. Fixed cascading dialog event compilation for dual condition handling
+  - Corrected event compilation logic to properly handle intersection of two conditions (e.g., "children events" AND "September")
+  - Fixed special category button handling in cascading dialogs ("🌟 Для детей", "🎯 Пушкинская карта")
+  - Implemented proper event filtering for complex queries combining category and temporal criteria
+  - Enhanced cascading dialog to correctly fetch and filter events from appropriate data sources
+  - System now properly compiles events matching both conditions instead of showing unfiltered results
+  - Fixed logic where "Сентябрь" → "🌟 Для детей" now correctly shows children events from September only
+  - Improved handling of month-specific filtering within specialized event categories
 ```
 
 ## User Preferences
