@@ -926,18 +926,34 @@ export class PhilharmonicTelegramBot {
             }
           }
         } else if (refinement.stage === 'genre') {
-          // Пользователь выбрал жанр
-          const selectedGenre = userText.toLowerCase();
-          const filteredEvents = refinement.events.filter(event => 
-            event.genre.toLowerCase().includes(selectedGenre)
+          // Пользователь выбрал жанр или исполнителя
+          const selectedText = userText.toLowerCase();
+          
+          // Ищем по жанру
+          let filteredEvents = refinement.events.filter(event => 
+            event.genre.toLowerCase().includes(selectedText)
           );
           
+          // Если не найдено по жанру, ищем по исполнителю
+          if (filteredEvents.length === 0) {
+            filteredEvents = refinement.events.filter(event => 
+              event.artist.toLowerCase().includes(selectedText)
+            );
+          }
+          
+          // Если не найдено по исполнителю, ищем по названию
+          if (filteredEvents.length === 0) {
+            filteredEvents = refinement.events.filter(event => 
+              event.title.toLowerCase().includes(selectedText)
+            );
+          }
+          
           if (filteredEvents.length > 0) {
-            console.log(`User selected genre: ${userText}, found ${filteredEvents.length} events`);
+            console.log(`User selected: ${userText}, found ${filteredEvents.length} events`);
             
             userContext.awaitingRefinement = undefined;
             
-            let message = `🎭 **Найденные мероприятия по жанру "${userText}":**\n\n`;
+            let message = `🎭 **Найденные мероприятия по запросу "${userText}":**\n\n`;
             await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
             
             for (const event of filteredEvents) {
@@ -945,7 +961,7 @@ export class PhilharmonicTelegramBot {
             }
             return;
           } else {
-            // Жанр не найден, показываем все события из предыдущего фильтра
+            // Ничего не найдено по уточнению, показываем все события из предыдущего фильтра
             userContext.awaitingRefinement = undefined;
             
             let message = `🎭 **Все найденные мероприятия:**\n\n`;
@@ -1121,7 +1137,134 @@ export class PhilharmonicTelegramBot {
         // Проверяем месяцы как приоритетные
         const monthWords = ['январь', 'января', 'февраль', 'февраля', 'март', 'марта', 'апрель', 'апреля', 'май', 'мая', 'июнь', 'июня', 'июль', 'июля', 'август', 'августа', 'сентябрь', 'сентября', 'октябрь', 'октября', 'ноябрь', 'ноября', 'декабрь', 'декабря'];
         const hasMonthWord = monthWords.some(month => userText.toLowerCase().includes(month));
+        
+        // Проверяем, если пользователь запрашивает только месяц (без других критериев)
+        const isMonthOnlyQuery = hasMonthWord && parsedQuery.keywords.length === 1 && Object.keys(parsedQuery.filters).length === 0;
 
+        // Специальная обработка для запросов только о месяце
+        if (isMonthOnlyQuery) {
+          console.log('Month-only query detected, setting up cascading refinement');
+          
+          // Получаем все события для месяца
+          const allEvents = await storage.getAllEvents();
+          
+          // Фильтруем по месяцу
+          const monthMapping = {
+            'январь': '01', 'января': '01',
+            'февраль': '02', 'февраля': '02',
+            'март': '03', 'марта': '03',
+            'апрель': '04', 'апреля': '04',
+            'май': '05', 'мая': '05',
+            'июнь': '06', 'июня': '06',
+            'июль': '07', 'июля': '07',
+            'август': '08', 'августа': '08',
+            'сентябрь': '09', 'сентября': '09',
+            'октябрь': '10', 'октября': '10',
+            'ноябрь': '11', 'ноября': '11',
+            'декабрь': '12', 'декабря': '12'
+          };
+          
+          let targetMonth = '';
+          Object.keys(monthMapping).forEach(month => {
+            if (userText.toLowerCase().includes(month)) {
+              targetMonth = monthMapping[month];
+            }
+          });
+          
+          if (targetMonth) {
+            const monthNames = {
+              '01': ['январь', 'января'],
+              '02': ['февраль', 'февраля'],
+              '03': ['март', 'марта'],
+              '04': ['апрель', 'апреля'],
+              '05': ['май', 'мая'],
+              '06': ['июнь', 'июня'],
+              '07': ['июль', 'июля'],
+              '08': ['август', 'августа'],
+              '09': ['сентябрь', 'сентября'],
+              '10': ['октябрь', 'октября'],
+              '11': ['ноябрь', 'ноября'],
+              '12': ['декабрь', 'декабря']
+            };
+            
+            const monthEvents = allEvents.filter(event => {
+              const eventDate = event.date.toLowerCase();
+              return eventDate.includes(`.${targetMonth}.`) || 
+                     eventDate.includes(`-${targetMonth}-`) ||
+                     (monthNames[targetMonth] && monthNames[targetMonth].some(name => eventDate.includes(name)));
+            });
+            
+            console.log(`Found ${monthEvents.length} events for month ${targetMonth}`);
+            
+            if (monthEvents.length === 0) {
+              await this.bot.sendMessage(chatId, 
+                `По запросу "${userText}" мероприятий не найдено. Попробуйте написать или сказать другие критерии поиска, либо свяжитесь с нашим оператором для получения более подробной информации.`);
+              return;
+            }
+            
+            if (monthEvents.length > 3) {
+              // Много событий - предлагаем уточнение по жанрам/коллективам
+              const uniqueGenres = monthEvents
+                .map(e => e.genre)
+                .filter((genre, i, arr) => genre && genre !== 'Концерт' && arr.indexOf(genre) === i);
+              
+              const uniqueArtists = monthEvents
+                .map(e => e.artist)
+                .filter((artist, i, arr) => artist && artist !== 'Концерт' && arr.indexOf(artist) === i)
+                .slice(0, 8); // Ограничиваем количество исполнителей
+              
+              let message = `🎼 **Найдено ${monthEvents.length} мероприятий в ${userText.toLowerCase()}**\n\n`;
+              
+              if (uniqueGenres.length > 0) {
+                message += `🎵 **Жанры:**\n`;
+                uniqueGenres.forEach(genre => {
+                  const genreEvents = monthEvents.filter(event => event.genre === genre);
+                  message += `• ${genre} (${genreEvents.length})\n`;
+                });
+                message += '\n';
+              }
+              
+              if (uniqueArtists.length > 0) {
+                message += `🎭 **Исполнители:**\n`;
+                uniqueArtists.forEach(artist => {
+                  const artistEvents = monthEvents.filter(event => event.artist === artist);
+                  message += `• ${artist} (${artistEvents.length})\n`;
+                });
+                message += '\n';
+              }
+              
+              message += `💡 **Уточните что вас интересует:**\n`;
+              message += `• Напишите жанр: "классика", "рок", "джаз"\n`;
+              message += `• Напишите исполнителя: "ДВАСО", "Геликон"\n`;
+              message += `• Или скажите "все" для показа всех мероприятий`;
+              
+              // Сохраняем контекст для дальнейшего уточнения
+              this.userContexts.set(chatId, {
+                lastQuery: userText,
+                lastQueryType: 'general',
+                lastResults: monthEvents,
+                awaitingRefinement: {
+                  stage: 'genre',
+                  originalQuery: userText,
+                  events: monthEvents
+                }
+              });
+              
+              await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+              return;
+            } else {
+              // Мало событий - показываем сразу
+              let message = `🎼 **Мероприятия в ${userText.toLowerCase()}:**\n\n`;
+              await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+              
+              for (const event of monthEvents) {
+                await this.sendEventCard(chatId, event);
+              }
+              return;
+            }
+          }
+        }
+        
         // Для приоритетных запросов фильтруем результаты и показываем уточнение если много
         if (hasPriorityWord || hasMonthWord) {
           console.log('Priority keyword detected, filtering results');
