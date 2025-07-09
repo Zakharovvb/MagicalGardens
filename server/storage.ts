@@ -215,6 +215,31 @@ export class MemStorage implements IStorage {
           const genreExactMatch = event.genre.toLowerCase().includes(queryLower);
           if (genreExactMatch) {
             console.log(`Genre match for "${event.title}" - genre: "${event.genre}"`);
+            
+            // Для "рок" применяем строгую фильтрацию даже при совпадении жанра
+            if (queryLower === 'рок') {
+              // Черный список для исключения
+              const excludePatterns = [
+                'спектакль', 'сказка', 'детские', 'детский', 'рассказы', 'литературн',
+                'камерная', 'классическая', 'академическая', 'фольклор', 'народная',
+                'хоровая', 'вокальная', 'инструментальная', 'симфоническая',
+                'маугли', 'детская', 'сказочн', 'малыш', 'ребенок', 'неоклассика',
+                'барокко', 'романс', 'вальс', 'полька', 'марш', 'серенада',
+                'квартет', 'трио', 'соната', 'концерт для', 'симфония'
+              ];
+              
+              const hasExcludedContent = excludePatterns.some(pattern => 
+                event.title.toLowerCase().includes(pattern) ||
+                event.description.toLowerCase().includes(pattern) ||
+                event.genre.toLowerCase().includes(pattern)
+              );
+              
+              if (hasExcludedContent) {
+                console.log(`Excluded genre match "${event.title}" - contains excluded pattern`);
+                return false;
+              }
+            }
+            
             return true;
           }
           
