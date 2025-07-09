@@ -492,7 +492,10 @@ function parseSmartQuery(query: string): {
     }
   });
 
-  return { keywords, filters };
+  // Удаляем дубликаты из ключевых слов
+  const uniqueKeywords = [...new Set(keywords)];
+  
+  return { keywords: uniqueKeywords, filters };
 }
 
 // Generate bot response
@@ -3054,13 +3057,17 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       console.log('Downloaded voice message, size:', audioBuffer.length);
 
       // Распознаем речь
-      const transcribedText = await voiceHandler.transcribeAudio(audioBuffer);
-      console.log('Transcribed text:', transcribedText);
-
-      if (!transcribedText.trim()) {
+      const rawTranscript = await voiceHandler.transcribeAudio(audioBuffer);
+      console.log('Transcription result:', { text: rawTranscript });
+      
+      if (!rawTranscript.trim()) {
         await this.bot.sendMessage(chatId, 'Не удалось распознать речь. Попробуйте говорить четче, скажите заново или напишите текстом.');
         return;
       }
+      
+      // Очищаем от ненужных символов и пунктуации
+      const transcribedText = rawTranscript.replace(/[.,!?;:""''«»()[\]{}]/g, '').trim();
+      console.log('Cleaned transcription:', transcribedText);
 
       // Записываем статистику
       await this.recordUserActivity(msg, 'voice', transcribedText);
@@ -3069,13 +3076,18 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
       const userContext = this.userContexts.get(chatId);
       if (userContext?.awaitingRefinement) {
         console.log('Cascading refinement dialog is active, processing voice as dialog response');
+        console.log('User context:', JSON.stringify(userContext, null, 2));
         await this.bot.sendMessage(chatId, `📝 Я услышал: "${transcribedText}"`);
+        
         // Создаем объект сообщения для передачи в handleTextMessage
         const fakeMessage = {
           chat: { id: chatId },
           text: transcribedText,
-          from: msg.from
+          from: msg.from,
+          message_id: msg.message_id || 0,
+          date: msg.date || Math.floor(Date.now() / 1000)
         } as TelegramBot.Message;
+        
         await this.handleTextMessage(fakeMessage);
         return;
       }

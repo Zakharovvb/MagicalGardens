@@ -502,6 +502,16 @@ Changelog:
   - Improved voice recognition error handling for artist names and months
   - Enhanced complex query processing with proper priority handling
   - System now correctly handles voice responses in cascading refinement dialogs
+- July 09, 2025. Fixed polling conflicts and system stability issues
+  - Resolved polling conflicts (409 errors) that occur during system restarts with forced cleanup of previous sessions
+  - Fixed keyword duplication issues in search logic by implementing unique keyword filtering
+  - Enhanced cascading dialog handling for voice messages with proper context preservation
+  - Improved voice message processing in cascading dialogs with better text cleaning and refinement logic
+  - Increased retry delays (30s for conflicts, 45s for network errors) and implemented robust error handling for laptop sleep mode
+  - Added comprehensive logging for debugging polling conflicts and connection issues
+  - System now handles network reconnection after long disconnections (laptop sleep) with automatic retry mechanism
+  - Fixed duplicate keyword generation in search queries ("ноябрь", "ноябрь" → "ноябрь")
+  - Enhanced voice message transcription cleanup with punctuation removal for better search matching
 ```
 
 ## User Preferences
