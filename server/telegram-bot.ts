@@ -658,14 +658,14 @@ export class PhilharmonicTelegramBot {
           if (!this.isPolling) {
             this.startBot();
           }
-        }, 15000); // Увеличена задержка для стабильности
+        }, 30000); // Увеличена задержка для стабильности
       } else if (error.code === 'ECONNRESET' || error.code === 'ECONNREFUSED' || error.code === 'EFATAL') {
-        console.log('Connection error, retrying in 30 seconds...');
+        console.log('Connection error, retrying in 45 seconds...');
         setTimeout(() => {
           if (!this.isPolling) {
             this.startBot();
           }
-        }, 30000);
+        }, 45000);
       }
     });
 
@@ -674,7 +674,7 @@ export class PhilharmonicTelegramBot {
     // Запускаем с задержкой, чтобы избежать конфликтов
     setTimeout(() => {
       this.startBot();
-    }, 2000);
+    }, 3000);
     
     console.log('Telegram bot initialized with token:', TELEGRAM_TOKEN ? 'Token present' : 'No token');
   }
@@ -691,8 +691,20 @@ export class PhilharmonicTelegramBot {
     }
 
     try {
-      // Добавляем небольшую задержку перед запуском
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      console.log('Starting Telegram bot initialization...');
+      
+      // Принудительно очищаем предыдущие polling сессии
+      try {
+        await this.bot.stopPolling({ reason: 'Cleanup before start' });
+        console.log('Previous polling stopped successfully');
+      } catch (cleanupError) {
+        console.log('No previous polling to cleanup:', cleanupError.message);
+      }
+      
+      // Добавляем задержку для полной очистки
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      console.log('Bot instance created:', this.bot ? 'Yes' : 'No');
       
       await this.bot.startPolling({
         polling: {
