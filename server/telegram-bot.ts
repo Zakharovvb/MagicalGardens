@@ -7,6 +7,7 @@ import { storage } from './storage';
 import { FAQ_RESPONSES, generateContactResponse, findBestResponse } from './knowledge-base';
 import { googleSheetsService } from './google-sheets';
 import { voiceHandler } from './voice-handler';
+import { openRouterService } from './openrouter-service';
 import type { Event } from '@shared/schema';
 import fs from 'fs';
 import https from 'https';
@@ -606,6 +607,11 @@ interface UserContext {
     originalQuery: string;
     events: Event[];
   };
+  musicQuestions?: {
+    count: number;
+    used: number;
+    isActive: boolean;
+  };
 }
 
 // Список администраторов (укажите ваш Telegram ID)
@@ -755,6 +761,7 @@ export class PhilharmonicTelegramBot {
           keyboard: [
             [{ text: '🎼 Найти концерты' }, { text: '💬 Связаться с нами' }],
             [{ text: '⏰ Время работы' }, { text: '🏛️ Адрес зала' }],
+            [{ text: '🎵 Задать вопрос о музыке' }],
             [{ text: '↺ Главное меню' }],
             [{ text: '🎯 Пушкинская карта' }, { text: '🌟 Для детей' }]
           ],
@@ -850,6 +857,13 @@ export class PhilharmonicTelegramBot {
     try {
       // Проверяем, ждет ли пользователь уточнения
       const userContext = this.userContexts.get(chatId);
+      
+      // Проверяем активный диалог с музыкальными вопросами
+      if (userContext?.musicQuestions?.isActive) {
+        await this.handleMusicQuestionAnswer(chatId, userText);
+        return;
+      }
+      
       if (userContext?.awaitingRefinement) {
         const refinement = userContext.awaitingRefinement;
         
@@ -1010,6 +1024,11 @@ export class PhilharmonicTelegramBot {
 
       if (userText === '↺ Главное меню' || userText === '🔄 Начало') {
         await this.handleRestart(chatId);
+        return;
+      }
+
+      if (userText === '🎵 Задать вопрос о музыке') {
+        await this.handleMusicQuestion(chatId);
         return;
       }
 
@@ -2988,6 +3007,128 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
 
     await this.bot.sendMessage(adminChatId, 
       `✅ Уведомление отправлено!\n\n📊 Отправлено: ${successCount}/${userCount}`);
+  }
+
+  // Методы для обработки музыкальных вопросов
+  private async handleMusicQuestion(chatId: number) {
+    if (!openRouterService.isAvailable()) {
+      await this.bot.sendMessage(chatId, 
+        'К сожалению, сервис музыкальных консультаций временно недоступен. Попробуйте позже или свяжитесь с нашим оператором.');
+      return;
+    }
+
+    // Получаем или создаем контекст пользователя
+    let userContext = this.userContexts.get(chatId);
+    if (!userContext) {
+      userContext = {};
+      this.userContexts.set(chatId, userContext);
+    }
+
+    // Инициализируем лимит вопросов о музыке
+    if (!userContext.musicQuestions) {
+      userContext.musicQuestions = {
+        count: 3,
+        used: 0,
+        isActive: false
+      };
+    }
+
+    const { count, used } = userContext.musicQuestions;
+    const remaining = count - used;
+
+    if (remaining <= 0) {
+      await this.bot.sendMessage(chatId, 
+        '🎵 Вы уже использовали все свои вопросы о музыке (3 из 3).\n\n' +
+        'Для получения дополнительной консультации обратитесь к нашему оператору:\n' +
+        '📞 +7 (4212) 31-63-68\n\n' +
+        'Или воспользуйтесь поиском концертов в нашем каталоге!',
+        { parse_mode: 'Markdown' });
+      return;
+    }
+
+    // Активируем режим диалога
+    userContext.musicQuestions.isActive = true;
+    this.userContexts.set(chatId, userContext);
+
+    const message = `🎵 **Музыкальный консультант**\n\n` +
+      `💡 Задайте вопрос о классической музыке, композиторах, исполнителях или музыкальных инструментах.\n\n` +
+      `📝 **Примеры вопросов:**\n` +
+      `• Что такое симфония?\n` +
+      `• Кто написал "Времена года"?\n` +
+      `• Чем отличается скрипка от альта?\n` +
+      `• Что такое кроссовер в музыке?\n\n` +
+      `📊 **Осталось вопросов: ${remaining} из ${count}**\n\n` +
+      `✍️ Напишите свой вопрос:`;
+
+    await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+  }
+
+  private async handleMusicQuestionAnswer(chatId: number, question: string) {
+    const userContext = this.userContexts.get(chatId);
+    if (!userContext?.musicQuestions?.isActive) {
+      return;
+    }
+
+    const { count, used } = userContext.musicQuestions;
+    const remaining = count - used;
+
+    if (remaining <= 0) {
+      // Деактивируем режим
+      userContext.musicQuestions.isActive = false;
+      this.userContexts.set(chatId, userContext);
+      
+      await this.bot.sendMessage(chatId, 
+        '🎵 Вы уже использовали все свои вопросы о музыке.\n\n' +
+        'Для получения дополнительной консультации обратитесь к нашему оператору.');
+      return;
+    }
+
+    // Проверяем на команды выхода
+    const exitCommands = ['выход', 'стоп', 'отмена', 'назад', 'главное меню', '↺ главное меню'];
+    if (exitCommands.includes(question.toLowerCase())) {
+      userContext.musicQuestions.isActive = false;
+      this.userContexts.set(chatId, userContext);
+      
+      await this.bot.sendMessage(chatId, 
+        '🎵 Диалог с музыкальным консультантом завершен.\n\n' +
+        'Возвращайтесь к обычному поиску концертов или используйте кнопки меню.');
+      return;
+    }
+
+    try {
+      // Отправляем индикатор печати
+      await this.bot.sendChatAction(chatId, 'typing');
+      
+      // Получаем ответ от OpenRouter
+      const answer = await openRouterService.askMusicQuestion(question);
+      
+      // Увеличиваем счетчик использованных вопросов
+      userContext.musicQuestions.used += 1;
+      const newRemaining = count - userContext.musicQuestions.used;
+      
+      // Отправляем ответ
+      let response = `🎵 **Ответ консультанта:**\n\n${answer}\n\n`;
+      
+      if (newRemaining > 0) {
+        response += `📊 **Осталось вопросов: ${newRemaining} из ${count}**\n\n`;
+        response += `✍️ Можете задать еще один вопрос или напишите "выход" для завершения диалога.`;
+      } else {
+        response += `🎯 **Это был ваш последний вопрос (${count} из ${count}).**\n\n`;
+        response += `Спасибо за использование музыкального консультанта!\n\n`;
+        response += `📞 Для дополнительных консультаций: +7 (4212) 31-63-68`;
+        
+        // Деактивируем режим
+        userContext.musicQuestions.isActive = false;
+      }
+      
+      this.userContexts.set(chatId, userContext);
+      await this.bot.sendMessage(chatId, response, { parse_mode: 'Markdown' });
+      
+    } catch (error) {
+      console.error('Error processing music question:', error);
+      await this.bot.sendMessage(chatId, 
+        '🎵 Произошла ошибка при обработке вашего вопроса. Попробуйте еще раз или обратитесь к оператору.');
+    }
   }
 
 

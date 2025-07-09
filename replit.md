@@ -446,6 +446,15 @@ Changelog:
   - System now correctly excludes "КОНЦЕРТ ДЛЯ ДВУХ ФОРТЕПИАНО С ОРКЕСТРОМ" from chamber music search
   - Chamber music search refined from 8 to 7 events with accurate instrumental chamber ensemble filtering
   - Only genuine chamber music events remain: trio, quartet, quintet, sextet, septet, octet, nonet compositions
+- July 09, 2025. Added AI-powered music consultation feature with OpenRouter.ai integration
+  - Added "🎵 Задать вопрос о музыке" button to main keyboard layout
+  - Integrated OpenRouter.ai service with specialized music context prompting
+  - Implemented 3-question limit per user with clear tracking and notifications
+  - Added interactive dialogue system for music education and consultation
+  - Users can ask questions about classical music, composers, instruments, and musical terms
+  - System provides expert-level responses in Russian with academic musical context
+  - Graceful fallback when OpenRouter API is unavailable
+  - Enhanced user experience with professional music consultation alongside event search functionality
 ```
 
 ## User Preferences
