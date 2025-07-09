@@ -520,6 +520,15 @@ Changelog:
   - System now properly compiles events matching both conditions instead of showing unfiltered results
   - Fixed logic where "Сентябрь" → "🌟 Для детей" now correctly shows children events from September only
   - Improved handling of month-specific filtering within specialized event categories
+- July 09, 2025. Implemented comprehensive complex query processing for multi-condition searches
+  - Added intelligent detection of complex queries combining collective/ensemble names with additional conditions
+  - Implemented proper handling of "коллектив + детские мероприятия" queries (e.g., "Симфонический для детей")
+  - Added support for "коллектив + Пушкинская карта" combinations (e.g., "ДВАСО пушкинская карта")
+  - Enhanced month-based filtering for complex queries (e.g., "Глория в декабре")
+  - System now correctly processes intersection logic: finds events from specialized categories that match collective criteria
+  - Complex queries bypass standard search flow and use specialized intersection filtering
+  - Added comprehensive keyword detection for children events, Pushkin card events, and collective names
+  - Improved user experience by providing accurate results for natural language multi-condition queries
 ```
 
 ## User Preferences

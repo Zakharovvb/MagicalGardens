@@ -1445,9 +1445,33 @@ export class PhilharmonicTelegramBot {
         const monthWords = ['январь', 'января', 'февраль', 'февраля', 'март', 'марта', 'апрель', 'апреля', 'май', 'мая', 'июнь', 'июня', 'июль', 'июля', 'август', 'августа', 'сентябрь', 'сентября', 'октябрь', 'октября', 'ноябрь', 'ноября', 'декабрь', 'декабря'];
         const hasMonthWord = monthWords.some(month => userText.toLowerCase().includes(month));
         
+        // Проверяем комбинированные запросы с детскими мероприятиями
+        const childrenKeywords = ['детей', 'детям', 'детские', 'детских', 'детской', 'детскому', 'малышам', 'дошкольникам', 'школьникам', 'ребятам', 'kids', 'children'];
+        const hasChildrenKeyword = childrenKeywords.some(word => userText.toLowerCase().includes(word));
+        
+        // Проверяем комбинированные запросы с Пушкинской картой
+        const pushkinKeywords = ['пушкинская', 'пушкинскую', 'пушкинской', 'карта', 'карты', 'карте', 'карту', 'pushkin'];
+        const hasPushkinKeyword = pushkinKeywords.some(word => userText.toLowerCase().includes(word));
+        
         // Проверяем, если пользователь запрашивает только месяц (без других критериев)
         const uniqueKeywords = [...new Set(parsedQuery.keywords)];
         const isMonthOnlyQuery = hasMonthWord && uniqueKeywords.length === 1 && Object.keys(parsedQuery.filters).length === 0;
+        
+        // Проверяем комбинированные запросы (коллектив + дополнительные условия)
+        const hasCollectiveKeyword = uniqueKeywords.some(keyword => 
+          ['дальневосточный', 'академический', 'симфонический', 'орни', 'русский', 'оркестр', 'народных', 'инструментов', 'хоровая', 'капелла', 'геликон', 'театр', 'глория'].includes(keyword.toLowerCase())
+        );
+        
+        const isComplexQuery = hasCollectiveKeyword && (hasChildrenKeyword || hasPushkinKeyword || hasMonthWord);
+        
+        console.log('Complex query detection:', {
+          hasCollectiveKeyword,
+          hasChildrenKeyword,
+          hasPushkinKeyword,
+          hasMonthWord,
+          isComplexQuery,
+          keywords: uniqueKeywords
+        });
         
         console.log('Month detection debug:', {
           hasMonthWord,
@@ -1456,6 +1480,111 @@ export class PhilharmonicTelegramBot {
           filtersLength: Object.keys(parsedQuery.filters).length,
           isMonthOnlyQuery
         });
+        
+        // Обработка комбинированных запросов
+        if (isComplexQuery) {
+          console.log('Processing complex query with multiple conditions');
+          
+          // Получаем события для основного критерия (коллектив)
+          let baseEvents = events;
+          
+          // Если в запросе есть "для детей" - пересекаем с детскими мероприятиями
+          if (hasChildrenKeyword) {
+            console.log('Complex query includes children keyword, fetching children events');
+            const childrenEvents = await googleSheetsService.fetchChildrenEvents();
+            
+            // Находим пересечение: события коллектива ИЗ детских мероприятий
+            baseEvents = childrenEvents.filter(childEvent => {
+              const searchText = `${childEvent.title} ${childEvent.artist} ${childEvent.description}`.toLowerCase();
+              return parsedQuery.keywords.some(keyword => 
+                searchText.includes(keyword.toLowerCase())
+              );
+            });
+            
+            console.log(`Found ${baseEvents.length} children events matching collective criteria`);
+          }
+          
+          // Если в запросе есть "пушкинская карта" - пересекаем с событиями Пушкинской карты
+          if (hasPushkinKeyword) {
+            console.log('Complex query includes Pushkin card keyword, fetching Pushkin card events');
+            const pushkinEvents = await googleSheetsService.fetchPushkinCardEvents();
+            
+            // Находим пересечение: события коллектива ИЗ Пушкинской карты
+            baseEvents = pushkinEvents.filter(pushkinEvent => {
+              const searchText = `${pushkinEvent.title} ${pushkinEvent.artist} ${pushkinEvent.description}`.toLowerCase();
+              return parsedQuery.keywords.some(keyword => 
+                searchText.includes(keyword.toLowerCase())
+              );
+            });
+            
+            console.log(`Found ${baseEvents.length} Pushkin card events matching collective criteria`);
+          }
+          
+          // Если в запросе есть месяц - дополнительно фильтруем по месяцу
+          if (hasMonthWord) {
+            console.log('Complex query includes month, applying month filter');
+            const monthMapping = {
+              'январь': '01', 'января': '01',
+              'февраль': '02', 'февраля': '02',
+              'март': '03', 'марта': '03',
+              'апрель': '04', 'апреля': '04',
+              'май': '05', 'мая': '05',
+              'июнь': '06', 'июня': '06',
+              'июль': '07', 'июля': '07',
+              'август': '08', 'августа': '08',
+              'сентябрь': '09', 'сентября': '09',
+              'октябрь': '10', 'октября': '10',
+              'ноябрь': '11', 'ноября': '11',
+              'декабрь': '12', 'декабря': '12'
+            };
+            
+            let targetMonth = '';
+            Object.keys(monthMapping).forEach(month => {
+              if (userText.toLowerCase().includes(month)) {
+                targetMonth = monthMapping[month];
+              }
+            });
+            
+            if (targetMonth) {
+              const monthNames = {
+                '01': ['январь', 'января'],
+                '02': ['февраль', 'февраля'],
+                '03': ['март', 'марта'],
+                '04': ['апрель', 'апреля'],
+                '05': ['май', 'мая'],
+                '06': ['июнь', 'июня'],
+                '07': ['июль', 'июля'],
+                '08': ['август', 'августа'],
+                '09': ['сентябрь', 'сентября'],
+                '10': ['октябрь', 'октября'],
+                '11': ['ноябрь', 'ноября'],
+                '12': ['декабрь', 'декабря']
+              };
+              
+              baseEvents = baseEvents.filter(event => {
+                const eventDate = event.date.toLowerCase();
+                const matchesMonth = eventDate.includes(`.${targetMonth}.`) || 
+                                   eventDate.includes(`-${targetMonth}-`) ||
+                                   (monthNames[targetMonth] && monthNames[targetMonth].some(name => eventDate.includes(name)));
+                return matchesMonth;
+              });
+              
+              console.log(`After month filtering: ${baseEvents.length} events`);
+            }
+          }
+          
+          // Обновляем список событий
+          events = baseEvents;
+          
+          // Сохраняем контекст для комбинированного запроса
+          this.userContexts.set(chatId, {
+            lastQuery: userText,
+            lastQueryType: hasChildrenKeyword ? 'children' : hasPushkinKeyword ? 'pushkin' : 'general',
+            lastResults: events
+          });
+          
+          console.log(`Complex query processed: ${events.length} events found`);
+        }
 
         // Специальная обработка для запросов только о месяце
         if (isMonthOnlyQuery) {
