@@ -1001,8 +1001,28 @@ export class PhilharmonicTelegramBot {
             // Определяем тип запроса и получаем правильные события
             let allEvents = [];
             if (originalQuery === 'Детские мероприятия') {
-              console.log('Fetching children events for month filtering');
-              allEvents = await googleSheetsService.fetchChildrenEvents();
+              console.log('Fetching children events for month filtering from both sheets');
+              // Получаем события из специального листа "Детские концерты"
+              const childrenSheetEvents = await googleSheetsService.fetchChildrenEvents();
+              
+              // Получаем детские события из основного репертуара
+              const mainEvents = await storage.getAllEvents();
+              const mainRepoChildrenEvents = mainEvents.filter(event => {
+                const searchText = `${event.title} ${event.artist} ${event.description}`.toLowerCase();
+                return event.ageRestriction === '0+' || 
+                       event.ageRestriction === '3+' || 
+                       event.ageRestriction === '6+' || 
+                       event.genre === 'детские' ||
+                       searchText.includes('детск') ||
+                       searchText.includes('семейн') ||
+                       searchText.includes('сказк');
+              });
+              
+              // Объединяем и убираем дубликаты
+              const combinedEvents = [...childrenSheetEvents, ...mainRepoChildrenEvents];
+              allEvents = combinedEvents.filter((event, index, self) => 
+                index === self.findIndex(e => e.title === event.title && e.date === event.date)
+              );
             } else if (originalQuery === 'Пушкинская карта') {
               console.log('Fetching Pushkin Card events for month filtering');
               allEvents = await googleSheetsService.fetchPushkinCardEvents();
@@ -1119,9 +1139,28 @@ export class PhilharmonicTelegramBot {
               
               // Специальная обработка для кнопок специальных категорий
               if (selectedText === '🌟 для детей' || selectedText === 'для детей') {
-                // Получаем детские мероприятия для данного месяца
-                console.log('Fetching children events for cascading dialog');
-                const childrenEvents = await googleSheetsService.fetchChildrenEvents();
+                // Получаем детские мероприятия из обоих источников
+                console.log('Fetching children events for cascading dialog from both sheets');
+                const childrenSheetEvents = await googleSheetsService.fetchChildrenEvents();
+                
+                // Получаем детские события из основного репертуара
+                const mainEvents = await storage.getAllEvents();
+                const mainRepoChildrenEvents = mainEvents.filter(event => {
+                  const searchText = `${event.title} ${event.artist} ${event.description}`.toLowerCase();
+                  return event.ageRestriction === '0+' || 
+                         event.ageRestriction === '3+' || 
+                         event.ageRestriction === '6+' || 
+                         event.genre === 'детские' ||
+                         searchText.includes('детск') ||
+                         searchText.includes('семейн') ||
+                         searchText.includes('сказк');
+                });
+                
+                // Объединяем и убираем дубликаты
+                const combinedEvents = [...childrenSheetEvents, ...mainRepoChildrenEvents];
+                const childrenEvents = combinedEvents.filter((event, index, self) => 
+                  index === self.findIndex(e => e.title === event.title && e.date === event.date)
+                );
                 
                 // Получаем текущий месяц из оригинального запроса
                 const currentMonth = refinement.originalQuery.toLowerCase();

@@ -544,6 +544,13 @@ Changelog:
   - Enhanced children events button to combine results from both "Детские концерты" sheet and main repertoire
   - Added duplicate removal by title and date for unified children events display
   - System now shows events sorted by date first, then by time of day for optimal user experience
+- July 09, 2025. Completed children events integration with unified dual-source system
+  - Fixed children events button to use combined results from both specialized sheet and main repertoire
+  - Updated all cascading refinement functions to use unified children events logic
+  - Fixed month filtering and complex query handling for combined children events
+  - System now correctly displays 57 unified children events instead of 6 from single sheet
+  - Applied age restriction filtering (0+, 3+, 6+) and keyword detection across all sources
+  - All children event functions now use consistent dual-source approach with proper sorting
 - July 09, 2025. Implemented comprehensive complex query processing for multi-condition searches
   - Added intelligent detection of complex queries combining collective/ensemble names with additional conditions
   - Implemented proper handling of "коллектив + детские мероприятия" queries (e.g., "Симфонический для детей")
