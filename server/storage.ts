@@ -220,12 +220,12 @@ export class MemStorage implements IStorage {
           
           if (isChamberMusicQuery) {
             const chamberKeywords = [
-              'трио', 'дуэт', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет',
+              'трио', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет',
               'камерные произведения', 'камерные сочинения'
             ];
             
-            // Исключаем "мужской квартет" - это не камерная музыка
-            const excludedChamberPhrases = ['мужской квартет', 'мужского квартета'];
+            // Исключаем "мужской квартет" и "фортепианный дуэт" - это не камерная музыка
+            const excludedChamberPhrases = ['мужской квартет', 'мужского квартета', 'фортепианный дуэт'];
             
             chamberContentMatch = chamberKeywords.some(keyword => {
               const found = event.description.toLowerCase().includes(keyword);
@@ -286,12 +286,12 @@ export class MemStorage implements IStorage {
             // Для "камерная" или "камерная музыка" требуем наличие камерных составов ТОЛЬКО в описании или место проведения "фойе 2 этаж"
             if (queryLower === 'камерная' || queryLower === 'камерная музыка' || queryLower.includes('камерная')) {
               const chamberKeywords = [
-                'трио', 'дуэт', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет',
+                'трио', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет',
                 'камерные произведения', 'камерные сочинения'
               ];
               
-              // Исключаем "мужской квартет" - это не камерная музыка
-              const excludedChamberPhrases = ['мужской квартет', 'мужского квартета'];
+              // Исключаем "мужской квартет" и "фортепианный дуэт" - это не камерная музыка
+              const excludedChamberPhrases = ['мужской квартет', 'мужского квартета', 'фортепианный дуэт'];
               
               // Проверяем ТОЛЬКО описание события на наличие камерных составов
               const hasChamberContent = chamberKeywords.some(keyword => {
@@ -407,12 +407,12 @@ export class MemStorage implements IStorage {
           
           if (isChamberMusicQuery) {
             const chamberKeywords = [
-              'трио', 'дуэт', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет',
+              'трио', 'квартет', 'квинтет', 'секстет', 'септет', 'октет', 'нонет',
               'камерные произведения', 'камерные сочинения'
             ];
             
-            // Исключаем "мужской квартет" - это не камерная музыка
-            const excludedChamberPhrases = ['мужской квартет', 'мужского квартета'];
+            // Исключаем "мужской квартет" и "фортепианный дуэт" - это не камерная музыка
+            const excludedChamberPhrases = ['мужской квартет', 'мужского квартета', 'фортепианный дуэт'];
             
             const hasChamberContent = chamberKeywords.some(keyword => {
               const found = event.description.toLowerCase().includes(keyword);

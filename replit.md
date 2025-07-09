@@ -440,6 +440,12 @@ Changelog:
   - System now finds "КОНЦЕРТ ПРИ СВЕЧАХ" (фортепианные трио) and "ШОСТАКОВИЧ. ВСЕ КВАРТЕТЫ" (струнные квартеты)
   - Chamber music search now returns 8 events including concerts with жанр "концерт", "классика", "фолк", "рок"
   - Improved accuracy by excluding vocal quartets while including all instrumental chamber ensembles
+- July 09, 2025. Fixed chamber music filtering by excluding "дуэт" and "фортепианный дуэт" from chamber music
+  - Removed "дуэт" from chamber music keywords list entirely (not considered chamber music)
+  - Added "фортепианный дуэт" to excluded phrases (like "мужской квартет")
+  - System now correctly excludes "КОНЦЕРТ ДЛЯ ДВУХ ФОРТЕПИАНО С ОРКЕСТРОМ" from chamber music search
+  - Chamber music search refined from 8 to 7 events with accurate instrumental chamber ensemble filtering
+  - Only genuine chamber music events remain: trio, quartet, quintet, sextet, septet, octet, nonet compositions
 ```
 
 ## User Preferences
