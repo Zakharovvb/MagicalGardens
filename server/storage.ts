@@ -212,12 +212,22 @@ export class MemStorage implements IStorage {
           
           // Для коротких жанровых запросов ищем как отдельное слово
           if (queryLower.length <= 4) {
-            const titleWords = event.title.toLowerCase().split(/[\s\-\/\.,:;]+/);
-            const descriptionWords = event.description.toLowerCase().split(/[\s\-\/\.,:;]+/);
+            const titleWords = event.title.toLowerCase().split(/[\s\-\/\.,:;()«»\[\]!?]+/).filter(word => word.length > 0);
+            const descriptionWords = event.description.toLowerCase().split(/[\s\-\/\.,:;()«»\[\]!?]+/).filter(word => word.length > 0);
             
             // Проверяем точное совпадение слов, не подстрок
             const titleWordMatch = titleWords.some(word => word === queryLower);
             const descriptionWordMatch = descriptionWords.some(word => word === queryLower);
+            
+            // Для "рок" также проверяем словосочетания с дефисом
+            if (queryLower === 'рок') {
+              const rockPatterns = titleWords.some(word => 
+                word.startsWith('рок-') || word.endsWith('-рок')
+              ) || descriptionWords.some(word => 
+                word.startsWith('рок-') || word.endsWith('-рок')
+              );
+              return titleWordMatch || descriptionWordMatch || rockPatterns;
+            }
             
             return titleWordMatch || descriptionWordMatch;
           }
