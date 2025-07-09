@@ -339,11 +339,108 @@ function parseSmartQuery(query: string): {
     // Но можем добавить приоритет к популярным событиям
   }
 
-  // Обработка синонимов спектаклей и театра
-  if (normalizedQuery.includes('спектакль') || normalizedQuery.includes('спектакли') || 
-      normalizedQuery.includes('театр') || normalizedQuery.includes('геликон')) {
-    // Не очищаем ключевые слова - пусть поиск работает как обычно
-    // keywords остаются как есть для нормального поиска
+  // Обработка приоритетных слов: спектакль, сказка, месяцы
+  const priorityKeywords = {
+    'спектакль': 'спектакль',
+    'спектакли': 'спектакль',
+    'спектаклей': 'спектакль',
+    'спектакля': 'спектакль',
+    'спектаклю': 'спектакль',
+    'спектакле': 'спектакль',
+    'спектаклём': 'спектакль',
+    'спектаклями': 'спектакль',
+    'спектаклях': 'спектакль',
+    'спектаклям': 'спектакль',
+    'сказка': 'сказка',
+    'сказки': 'сказка',
+    'сказок': 'сказка',
+    'сказке': 'сказка',
+    'сказку': 'сказка',
+    'сказкой': 'сказка',
+    'сказкою': 'сказка',
+    'сказкам': 'сказка',
+    'сказками': 'сказка',
+    'сказках': 'сказка',
+    'театр': 'театр',
+    'театра': 'театр',
+    'театру': 'театр',
+    'театром': 'театр',
+    'театре': 'театр',
+    'театры': 'театр',
+    'театров': 'театр',
+    'театрам': 'театр',
+    'театрами': 'театр',
+    'театрах': 'театр',
+    'геликон': 'геликон',
+    'геликона': 'геликон',
+    'геликону': 'геликон',
+    'геликоном': 'геликон',
+    'геликоне': 'геликон'
+  };
+
+  // Месяцы как приоритетные слова
+  const monthPriorities = {
+    'январь': 'январь',
+    'января': 'январь',
+    'февраль': 'февраль',
+    'февраля': 'февраль',
+    'март': 'март',
+    'марта': 'март',
+    'апрель': 'апрель',
+    'апреля': 'апрель',
+    'май': 'май',
+    'мая': 'май',
+    'июнь': 'июнь',
+    'июня': 'июнь',
+    'июль': 'июль',
+    'июля': 'июль',
+    'август': 'август',
+    'августа': 'август',
+    'сентябрь': 'сентябрь',
+    'сентября': 'сентябрь',
+    'октябрь': 'октябрь',
+    'октября': 'октябрь',
+    'ноябрь': 'ноябрь',
+    'ноября': 'ноябрь',
+    'декабрь': 'декабрь',
+    'декабря': 'декабрь'
+  };
+
+  // Проверяем приоритетные слова
+  let hasPriorityKeyword = false;
+  let priorityType = '';
+  
+  Object.keys(priorityKeywords).forEach(keyword => {
+    if (normalizedQuery.includes(keyword)) {
+      hasPriorityKeyword = true;
+      priorityType = priorityKeywords[keyword];
+      keywords.push(priorityType);
+    }
+  });
+
+  Object.keys(monthPriorities).forEach(month => {
+    if (normalizedQuery.includes(month)) {
+      hasPriorityKeyword = true;
+      priorityType = monthPriorities[month];
+      keywords.push(priorityType);
+    }
+  });
+
+  // Если есть приоритетные слова, очищаем другие ключевые слова
+  if (hasPriorityKeyword) {
+    // Сохраняем только приоритетные ключевые слова
+    const priorityWords = keywords.filter(keyword => 
+      Object.values(priorityKeywords).includes(keyword) || 
+      Object.values(monthPriorities).includes(keyword)
+    );
+    keywords.length = 0;
+    keywords.push(...priorityWords);
+    
+    // Для театральных запросов добавляем специальную обработку
+    if (priorityWords.includes('спектакль') || priorityWords.includes('сказка') || priorityWords.includes('театр') || priorityWords.includes('геликон')) {
+      // Добавляем фильтр для театральных событий
+      keywords.push('геликон');
+    }
   }
 
   // Добавляем обработку праздников
@@ -893,12 +990,27 @@ export class PhilharmonicTelegramBot {
           lastResults: events
         });
         
+        // Проверяем приоритетные слова для специальной обработки
+        const priorityWords = ['спектакль', 'спектакли', 'спектаклей', 'спектакля', 'сказка', 'сказки', 'сказок', 'сказке', 'театр', 'театра', 'театру', 'геликон'];
+        const hasPriorityWord = priorityWords.some(word => userText.toLowerCase().includes(word));
+        
+        // Проверяем месяцы как приоритетные
+        const monthWords = ['январь', 'января', 'февраль', 'февраля', 'март', 'марта', 'апрель', 'апреля', 'май', 'мая', 'июнь', 'июня', 'июль', 'июля', 'август', 'августа', 'сентябрь', 'сентября', 'октябрь', 'октября', 'ноябрь', 'ноября', 'декабрь', 'декабря'];
+        const hasMonthWord = monthWords.some(month => userText.toLowerCase().includes(month));
+
+        // Для приоритетных запросов всегда показываем уточнение если результатов много
+        if ((hasPriorityWord || hasMonthWord) && events.length > 3) {
+          console.log('Priority keyword detected with multiple results, showing refinement');
+          await this.sendRefinementSuggestion(chatId, events, userText);
+          return;
+        }
+
         // Проверяем, является ли это специфическим жанровым запросом
         const genreQueries = ['рок', 'роковая', 'джаз', 'джазовая', 'блюз', 'поп', 'популярная', 'электронная', 'танцевальная', 'дискотека', 'классика', 'классическая', 'камерная', 'хоровая', 'вокальная', 'инструментальная'];
         const isSpecificGenreQuery = genreQueries.some(genre => userText.toLowerCase().includes(genre));
 
-        // Если запрос был общим (но не жанровым) и результатов мало/нет, предлагаем показать все события
-        if (this.isGeneralQuery(userText) && !this.isShowAllQuery(userText) && !isSpecificGenreQuery) {
+        // Если запрос был общим (но не жанровым и не приоритетным) и результатов мало/нет, предлагаем показать все события
+        if (this.isGeneralQuery(userText) && !this.isShowAllQuery(userText) && !isSpecificGenreQuery && !hasPriorityWord && !hasMonthWord) {
           if (events.length > 3) {
             // Много результатов - предлагаем уточнение
             await this.sendRefinementSuggestion(chatId, events, userText);
@@ -1139,13 +1251,63 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
   }
 
   private async sendRefinementSuggestion(chatId: number, events: Event[], originalQuery: string) {
-    // Анализируем доступные фильтры
-    const uniqueDates = events.map(e => e.date).filter((date, i, arr) => arr.indexOf(date) === i).sort();
-    const uniqueVenues = events.map(e => e.venue).filter((venue, i, arr) => venue && arr.indexOf(venue) === i);
-    const uniqueGenres = events.map(e => e.genre).filter((genre, i, arr) => genre && genre !== 'Концерт' && arr.indexOf(genre) === i);
-    const uniqueArtists = events.map(e => e.artist).filter((artist, i, arr) => artist && arr.indexOf(artist) === i);
+    // Проверяем приоритетные слова в оригинальном запросе
+    const priorityWords = ['спектакль', 'спектакли', 'спектаклей', 'спектакля', 'сказка', 'сказки', 'сказок', 'сказке', 'театр', 'театра', 'театру', 'геликон'];
+    const hasPriorityWord = priorityWords.some(word => originalQuery.toLowerCase().includes(word));
+    
+    // Проверяем месяцы в запросе
+    const monthMapping = {
+      'январь': '01', 'января': '01',
+      'февраль': '02', 'февраля': '02',
+      'март': '03', 'марта': '03',
+      'апрель': '04', 'апреля': '04',
+      'май': '05', 'мая': '05',
+      'июнь': '06', 'июня': '06',
+      'июль': '07', 'июля': '07',
+      'август': '08', 'августа': '08',
+      'сентябрь': '09', 'сентября': '09',
+      'октябрь': '10', 'октября': '10',
+      'ноябрь': '11', 'ноября': '11',
+      'декабрь': '12', 'декабря': '12'
+    };
+    
+    let targetMonth = '';
+    Object.keys(monthMapping).forEach(month => {
+      if (originalQuery.toLowerCase().includes(month)) {
+        targetMonth = monthMapping[month];
+      }
+    });
+    
+    // Фильтруем события по приоритетным словам
+    let filteredEvents = events;
+    if (hasPriorityWord) {
+      // Показываем только театральные события для театральных запросов
+      filteredEvents = events.filter(event => 
+        event.venue?.toLowerCase().includes('геликон') || 
+        event.title?.toLowerCase().includes('геликон') ||
+        event.title?.toLowerCase().includes('спектакль') ||
+        event.description?.toLowerCase().includes('спектакль') ||
+        event.description?.toLowerCase().includes('сказка') ||
+        event.description?.toLowerCase().includes('театр')
+      );
+    }
+    
+    // Дополнительная фильтрация по месяцу
+    if (targetMonth) {
+      filteredEvents = filteredEvents.filter(event => {
+        const eventDate = event.date;
+        // Ищем месяц в формате "MM" в дате
+        return eventDate.includes(`.${targetMonth}.`) || eventDate.includes(`-${targetMonth}-`);
+      });
+    }
 
-    let message = `Найдено ${events.length} мероприятий по запросу "${originalQuery}".\n\n`;
+    // Анализируем доступные фильтры
+    const uniqueDates = filteredEvents.map(e => e.date).filter((date, i, arr) => arr.indexOf(date) === i).sort();
+    const uniqueVenues = filteredEvents.map(e => e.venue).filter((venue, i, arr) => venue && arr.indexOf(venue) === i);
+    const uniqueGenres = filteredEvents.map(e => e.genre).filter((genre, i, arr) => genre && genre !== 'Концерт' && arr.indexOf(genre) === i);
+    const uniqueArtists = filteredEvents.map(e => e.artist).filter((artist, i, arr) => artist && arr.indexOf(artist) === i);
+
+    let message = `Найдено ${filteredEvents.length} мероприятий по запросу "${originalQuery}".\n\n`;
     message += '🔍 Уточните поиск:\n\n';
 
     // Предлагаем даты (первые 4)
@@ -1200,6 +1362,14 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
     message += 'Например: "5 июля", "Хоровая капелла", "Джаз"';
 
     await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+    
+    // Если есть приоритетные слова, показываем только отфильтрованные события
+    if (hasPriorityWord && filteredEvents.length > 0) {
+      console.log(`Showing ${filteredEvents.length} filtered events for priority query`);
+      for (const event of filteredEvents) {
+        await this.sendEventCard(chatId, event);
+      }
+    }
   }
 
   private async handleRestart(chatId: number) {

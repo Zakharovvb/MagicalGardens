@@ -325,6 +325,15 @@ Changelog:
   - System now recognizes misspellings from voice transcription and manual text input
   - Successfully tested: "Концевич" finds 2 events, "Концович" also works through voice recognition
   - All artist name variations including declensions and voice transcription errors are supported
+- July 09, 2025. Implemented priority word processing system for complex queries
+  - Added priority handling for "спектакль", "сказка", "театр", "геликон" keywords
+  - Implemented month names as priority words (январь, февраль, март, etc.)
+  - System now filters results to show only relevant events (theatres for theatre queries)
+  - Enhanced refinement suggestions to display only applicable events for priority queries
+  - Priority words override general search and show specific event types
+  - Month filtering integrated with priority word system for precise temporal searches
+  - Queries with "спектакль в сентябре" now show only theatre events from September
+  - System handles morphological variations of all priority words (спектакль, спектакли, спектаклей, etc.)
 ```
 
 ## User Preferences
