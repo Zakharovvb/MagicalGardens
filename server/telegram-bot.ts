@@ -1139,9 +1139,144 @@ export class PhilharmonicTelegramBot {
         const hasMonthWord = monthWords.some(month => userText.toLowerCase().includes(month));
         
         // Проверяем, если пользователь запрашивает только месяц (без других критериев)
-        const isMonthOnlyQuery = hasMonthWord && parsedQuery.keywords.length === 1 && Object.keys(parsedQuery.filters).length === 0;
+        const uniqueKeywords = [...new Set(parsedQuery.keywords)];
+        const isMonthOnlyQuery = hasMonthWord && uniqueKeywords.length === 1 && Object.keys(parsedQuery.filters).length === 0;
+        
+        console.log('Month detection debug:', {
+          hasMonthWord,
+          uniqueKeywords,
+          uniqueKeywordsLength: uniqueKeywords.length,
+          filtersLength: Object.keys(parsedQuery.filters).length,
+          isMonthOnlyQuery
+        });
 
         // Специальная обработка для запросов только о месяце
+        if (isMonthOnlyQuery) {
+          console.log('Month-only query detected, setting up cascading refinement');
+        } else if (hasMonthWord && userText.trim().toLowerCase() === userText.trim().toLowerCase()) {
+          // Альтернативная проверка: если запрос содержит только месяц
+          const cleanText = userText.trim().toLowerCase();
+          const isSimpleMonth = monthWords.some(month => cleanText === month);
+          
+          if (isSimpleMonth) {
+            console.log('Simple month query detected via alternative check:', cleanText);
+            // Дублируем логику для простого месячного запроса
+            const allEvents = await storage.getAllEvents();
+            
+            const monthMapping = {
+              'январь': '01', 'января': '01',
+              'февраль': '02', 'февраля': '02',
+              'март': '03', 'марта': '03',
+              'апрель': '04', 'апреля': '04',
+              'май': '05', 'мая': '05',
+              'июнь': '06', 'июня': '06',
+              'июль': '07', 'июля': '07',
+              'август': '08', 'августа': '08',
+              'сентябрь': '09', 'сентября': '09',
+              'октябрь': '10', 'октября': '10',
+              'ноябрь': '11', 'ноября': '11',
+              'декабрь': '12', 'декабря': '12'
+            };
+            
+            let targetMonth = '';
+            Object.keys(monthMapping).forEach(month => {
+              if (cleanText.includes(month)) {
+                targetMonth = monthMapping[month];
+              }
+            });
+            
+            if (targetMonth) {
+              const monthNames = {
+                '01': ['январь', 'января'],
+                '02': ['февраль', 'февраля'],
+                '03': ['март', 'марта'],
+                '04': ['апрель', 'апреля'],
+                '05': ['май', 'мая'],
+                '06': ['июнь', 'июня'],
+                '07': ['июль', 'июля'],
+                '08': ['август', 'августа'],
+                '09': ['сентябрь', 'сентября'],
+                '10': ['октябрь', 'октября'],
+                '11': ['ноябрь', 'ноября'],
+                '12': ['декабрь', 'декабря']
+              };
+              
+              const monthEvents = allEvents.filter(event => {
+                const eventDate = event.date.toLowerCase();
+                return eventDate.includes(`.${targetMonth}.`) || 
+                       eventDate.includes(`-${targetMonth}-`) ||
+                       (monthNames[targetMonth] && monthNames[targetMonth].some(name => eventDate.includes(name)));
+              });
+              
+              console.log(`Found ${monthEvents.length} events for month ${targetMonth} via alternative check`);
+              
+              if (monthEvents.length === 0) {
+                await this.bot.sendMessage(chatId, 
+                  `По запросу "${userText}" мероприятий не найдено. Попробуйте написать или сказать другие критерии поиска, либо свяжитесь с нашим оператором для получения более подробной информации.`);
+                return;
+              }
+              
+              if (monthEvents.length > 3) {
+                const uniqueGenres = monthEvents
+                  .map(e => e.genre)
+                  .filter((genre, i, arr) => genre && genre !== 'Концерт' && arr.indexOf(genre) === i);
+                
+                const uniqueArtists = monthEvents
+                  .map(e => e.artist)
+                  .filter((artist, i, arr) => artist && artist !== 'Концерт' && arr.indexOf(artist) === i)
+                  .slice(0, 8);
+                
+                let message = `🎼 **Найдено ${monthEvents.length} мероприятий в ${userText.toLowerCase()}**\n\n`;
+                
+                if (uniqueGenres.length > 0) {
+                  message += `🎵 **Жанры:**\n`;
+                  uniqueGenres.forEach(genre => {
+                    const genreEvents = monthEvents.filter(event => event.genre === genre);
+                    message += `• ${genre} (${genreEvents.length})\n`;
+                  });
+                  message += '\n';
+                }
+                
+                if (uniqueArtists.length > 0) {
+                  message += `🎭 **Исполнители:**\n`;
+                  uniqueArtists.forEach(artist => {
+                    const artistEvents = monthEvents.filter(event => event.artist === artist);
+                    message += `• ${artist} (${artistEvents.length})\n`;
+                  });
+                  message += '\n';
+                }
+                
+                message += `💡 **Уточните что вас интересует:**\n`;
+                message += `• Напишите жанр: "классика", "рок", "джаз"\n`;
+                message += `• Напишите исполнителя: "ДВАСО", "Геликон"\n`;
+                message += `• Или скажите "все" для показа всех мероприятий`;
+                
+                this.userContexts.set(chatId, {
+                  lastQuery: userText,
+                  lastQueryType: 'general',
+                  lastResults: monthEvents,
+                  awaitingRefinement: {
+                    stage: 'genre',
+                    originalQuery: userText,
+                    events: monthEvents
+                  }
+                });
+                
+                await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+                return;
+              } else {
+                let message = `🎼 **Мероприятия в ${userText.toLowerCase()}:**\n\n`;
+                await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
+                
+                for (const event of monthEvents) {
+                  await this.sendEventCard(chatId, event);
+                }
+                return;
+              }
+            }
+          }
+        }
+        
         if (isMonthOnlyQuery) {
           console.log('Month-only query detected, setting up cascading refinement');
           
