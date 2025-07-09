@@ -1521,7 +1521,22 @@ export class PhilharmonicTelegramBot {
               // Проверяем совпадение с синонимами коллективов
               const synonymMatch = this.checkCollectiveSynonyms(searchText, parsedQuery.keywords);
               
-              return directMatch || synonymMatch;
+              // Специальная логика для Глории - ищем по всем полям
+              const gloriaMatch = parsedQuery.keywords.some(keyword => {
+                const lowerKeyword = keyword.toLowerCase();
+                if (['глория', 'глори', 'гвори', 'гвория'].includes(lowerKeyword)) {
+                  return searchText.includes('глория') || 
+                         searchText.includes('глори') || 
+                         searchText.includes('гвори') || 
+                         searchText.includes('гвория') ||
+                         searchText.includes('ансамбль');
+                }
+                return false;
+              });
+              
+              console.log(`Checking child event: ${childEvent.title} - Direct: ${directMatch}, Synonym: ${synonymMatch}, Gloria: ${gloriaMatch}`);
+              
+              return directMatch || synonymMatch || gloriaMatch;
             });
             
             console.log(`Found ${baseEvents.length} children events matching collective criteria`);
@@ -1544,7 +1559,22 @@ export class PhilharmonicTelegramBot {
               // Проверяем совпадение с синонимами коллективов
               const synonymMatch = this.checkCollectiveSynonyms(searchText, parsedQuery.keywords);
               
-              return directMatch || synonymMatch;
+              // Специальная логика для Глории - ищем по всем полям
+              const gloriaMatch = parsedQuery.keywords.some(keyword => {
+                const lowerKeyword = keyword.toLowerCase();
+                if (['глория', 'глори', 'гвори', 'гвория'].includes(lowerKeyword)) {
+                  return searchText.includes('глория') || 
+                         searchText.includes('глори') || 
+                         searchText.includes('гвори') || 
+                         searchText.includes('гвория') ||
+                         searchText.includes('ансамбль');
+                }
+                return false;
+              });
+              
+              console.log(`Checking Pushkin event: ${pushkinEvent.title} - Direct: ${directMatch}, Synonym: ${synonymMatch}, Gloria: ${gloriaMatch}`);
+              
+              return directMatch || synonymMatch || gloriaMatch;
             });
             
             console.log(`Found ${baseEvents.length} Pushkin card events matching collective criteria`);

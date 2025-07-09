@@ -415,6 +415,13 @@ Changelog:
   - System properly searches across all event fields (title, description, artist) for participant names
   - Theatrical genre filtering excludes rock music as specified by administration
   - Search accuracy verified: found events match actual participant involvement in concerts
+- July 09, 2025. Enhanced Gloria ensemble support for children's events and Pushkin Card filtering
+  - Added specialized logic for Gloria (Глория) in complex queries with children's events and Pushkin Card
+  - Implemented comprehensive Gloria name variations matching: "глория", "глори", "гвори", "гвория", "ансамбль"
+  - Enhanced search accuracy for queries like "Глория для детей" and "Глория пушкинская карта"
+  - Fixed missing logic for Gloria ensemble events in specialized categories
+  - System now correctly finds Gloria events from children's sheet and Pushkin Card sheet when requested
+  - Added detailed logging for debugging Gloria event matching across all event categories
 - July 09, 2025. Cleaned up artist suggestions in cascading refinement questions
   - Removed "Хабаровская краевая филармония" from artist suggestions list (it's organization name, not performer)
   - Updated all uniqueArtists filters to exclude organization name from suggested performers
