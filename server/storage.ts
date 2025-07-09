@@ -219,13 +219,31 @@ export class MemStorage implements IStorage {
             const titleWordMatch = titleWords.some(word => word === queryLower);
             const descriptionWordMatch = descriptionWords.some(word => word === queryLower);
             
-            // Для "рок" также проверяем словосочетания с дефисом
+            // Для "рок" также проверяем словосочетания с дефисом, но исключаем нерелевантные события
             if (queryLower === 'рок') {
+              // Исключаем явно нерелевантные жанры и типы событий
+              const excludePatterns = [
+                'спектакль', 'сказка', 'детские', 'детский', 'рассказы', 'литературн',
+                'камерная', 'классическая', 'академическая', 'фольклор', 'народная',
+                'хоровая', 'вокальная', 'инструментальная', 'симфоническая'
+              ];
+              
+              const hasExcludedContent = excludePatterns.some(pattern => 
+                event.title.toLowerCase().includes(pattern) ||
+                event.description.toLowerCase().includes(pattern) ||
+                event.genre.toLowerCase().includes(pattern)
+              );
+              
+              if (hasExcludedContent) {
+                return false;
+              }
+              
               const rockPatterns = titleWords.some(word => 
                 word.startsWith('рок-') || word.endsWith('-рок')
               ) || descriptionWords.some(word => 
                 word.startsWith('рок-') || word.endsWith('-рок')
               );
+              
               return titleWordMatch || descriptionWordMatch || rockPatterns;
             }
             
