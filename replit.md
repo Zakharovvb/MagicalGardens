@@ -334,6 +334,10 @@ Changelog:
   - Month filtering integrated with priority word system for precise temporal searches
   - Queries with "спектакль в сентябре" now show only theatre events from September
   - System handles morphological variations of all priority words (спектакль, спектакли, спектаклей, etc.)
+  - Fixed priority word processing to correctly filter theatrical events from all events
+  - Improved refinement suggestions to show all available dates without "ещё X дат..."
+  - System successfully identifies and displays theatre events: "НОЧЬ ПЕРЕД РОЖДЕСТВОМ" and "ФЛОРЕНТИЙСКИЕ НОЧИ"
+  - Priority filtering now works correctly for queries like "спектакль в сентябре"
 ```
 
 ## User Preferences

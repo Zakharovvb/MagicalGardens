@@ -426,7 +426,7 @@ function parseSmartQuery(query: string): {
     }
   });
 
-  // Если есть приоритетные слова, очищаем другие ключевые слова
+  // Если есть приоритетные слова, модифицируем поиск
   if (hasPriorityKeyword) {
     // Сохраняем только приоритетные ключевые слова
     const priorityWords = keywords.filter(keyword => 
@@ -436,10 +436,12 @@ function parseSmartQuery(query: string): {
     keywords.length = 0;
     keywords.push(...priorityWords);
     
-    // Для театральных запросов добавляем специальную обработку
+    // Для театральных запросов используем широкий поиск
     if (priorityWords.includes('спектакль') || priorityWords.includes('сказка') || priorityWords.includes('театр') || priorityWords.includes('геликон')) {
-      // Добавляем фильтр для театральных событий
-      keywords.push('геликон');
+      // Очищаем ключевые слова для широкого поиска
+      keywords.length = 0;
+      // Добавляем флаг для фильтрации результатов
+      console.log('Theatre query detected - will filter results in search logic');
     }
   }
 
@@ -998,11 +1000,63 @@ export class PhilharmonicTelegramBot {
         const monthWords = ['январь', 'января', 'февраль', 'февраля', 'март', 'марта', 'апрель', 'апреля', 'май', 'мая', 'июнь', 'июня', 'июль', 'июля', 'август', 'августа', 'сентябрь', 'сентября', 'октябрь', 'октября', 'ноябрь', 'ноября', 'декабрь', 'декабря'];
         const hasMonthWord = monthWords.some(month => userText.toLowerCase().includes(month));
 
-        // Для приоритетных запросов всегда показываем уточнение если результатов много
-        if ((hasPriorityWord || hasMonthWord) && events.length > 3) {
-          console.log('Priority keyword detected with multiple results, showing refinement');
-          await this.sendRefinementSuggestion(chatId, events, userText);
-          return;
+        // Для приоритетных запросов фильтруем результаты и показываем уточнение если много
+        if (hasPriorityWord || hasMonthWord) {
+          console.log('Priority keyword detected, filtering results');
+          let filteredEvents = events;
+          
+          // Фильтруем по театральным запросам
+          if (hasPriorityWord) {
+            filteredEvents = events.filter(event => 
+              event.venue?.toLowerCase().includes('геликон') || 
+              event.title?.toLowerCase().includes('геликон') ||
+              event.title?.toLowerCase().includes('спектакль') ||
+              event.description?.toLowerCase().includes('спектакль') ||
+              event.description?.toLowerCase().includes('сказка') ||
+              event.description?.toLowerCase().includes('театр')
+            );
+          }
+          
+          // Фильтруем по месяцам
+          if (hasMonthWord) {
+            const monthMapping = {
+              'январь': '01', 'января': '01',
+              'февраль': '02', 'февраля': '02',
+              'март': '03', 'марта': '03',
+              'апрель': '04', 'апреля': '04',
+              'май': '05', 'мая': '05',
+              'июнь': '06', 'июня': '06',
+              'июль': '07', 'июля': '07',
+              'август': '08', 'августа': '08',
+              'сентябрь': '09', 'сентября': '09',
+              'октябрь': '10', 'октября': '10',
+              'ноябрь': '11', 'ноября': '11',
+              'декабрь': '12', 'декабря': '12'
+            };
+            
+            let targetMonth = '';
+            Object.keys(monthMapping).forEach(month => {
+              if (userText.toLowerCase().includes(month)) {
+                targetMonth = monthMapping[month];
+              }
+            });
+            
+            if (targetMonth) {
+              filteredEvents = filteredEvents.filter(event => {
+                const eventDate = event.date;
+                return eventDate.includes(`.${targetMonth}.`) || eventDate.includes(`-${targetMonth}-`);
+              });
+            }
+          }
+          
+          // Обновляем события для дальнейшей обработки
+          events = filteredEvents;
+          
+          if (events.length > 3) {
+            console.log(`Showing refinement for ${events.length} filtered priority events`);
+            await this.sendRefinementSuggestion(chatId, events, userText);
+            return;
+          }
         }
 
         // Проверяем, является ли это специфическим жанровым запросом
@@ -1310,15 +1364,12 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
     let message = `Найдено ${filteredEvents.length} мероприятий по запросу "${originalQuery}".\n\n`;
     message += '🔍 Уточните поиск:\n\n';
 
-    // Предлагаем даты (первые 4)
+    // Предлагаем даты (все доступные)
     if (uniqueDates.length > 1) {
       message += '📅 **По дате:**\n';
-      uniqueDates.slice(0, 4).forEach(date => {
+      uniqueDates.forEach(date => {
         message += `• ${date}\n`;
       });
-      if (uniqueDates.length > 4) {
-        message += `• и ещё ${uniqueDates.length - 4} дат...\n`;
-      }
       message += '\n';
     }
 
