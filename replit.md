@@ -492,6 +492,10 @@ Changelog:
   - Fixed logical flow to ensure original query parameters are preserved through all refinement stages
   - Fixed special category handling: "Детские мероприятия" → "Август" now correctly fetches from children events sheet
   - Resolved issue where cascading refinement for special categories accessed wrong data sources
+- July 09, 2025. Optimized keyboard layout for better user experience
+  - Combined "🎵 Задать вопрос о музыке" and "↺ Главное меню" buttons into single row
+  - Reduced total keyboard rows from 5 to 4 for more compact interface
+  - Maintained all functionality while improving visual organization
 ```
 
 ## User Preferences
