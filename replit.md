@@ -369,6 +369,14 @@ Changelog:
   - Applied improved search logic to all search types while maintaining cascading refinement for >3 results
   - Fixed cascading refinement execution order - now triggers before bot response generation
   - Corrected cascading system to properly show clarification questions instead of event cards
+- July 09, 2025. Implemented complete cascading dialog system with context management
+  - Added UserContext interface with awaitingRefinement tracking for month and genre selection stages
+  - System now properly handles user responses to clarification questions ("Декабрь" → filtered events)
+  - Implemented two-stage cascading: Stage 1 (month selection) → Stage 2 (genre selection) → Event display
+  - Added context reset on new searches to prevent conflicts with previous clarification states
+  - Context management integrated into special buttons (Пушкинская карта, Для детей) for consistent behavior
+  - Fixed month parsing to work with Russian date format "27 августа 2025" from Google Sheets
+  - System successfully processes cascading refinement from 65 total events to targeted results
 ```
 
 ## User Preferences

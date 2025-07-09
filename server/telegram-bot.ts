@@ -1101,6 +1101,12 @@ export class PhilharmonicTelegramBot {
         let events = await storage.searchEvents(parsedQuery.keywords.join(' '), parsedQuery.filters);
         console.log('Found events count:', events.length);
         
+        // Сбрасываем контекст каскадной системы при новом поиске
+        let userContext = this.userContexts.get(chatId);
+        if (userContext && userContext.awaitingRefinement) {
+          userContext.awaitingRefinement = undefined;
+        }
+        
         // Сохраняем контекст поискового запроса
         this.userContexts.set(chatId, {
           lastQuery: userText,
@@ -1346,6 +1352,13 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
   private async handlePushkinCard(chatId: number) {
     try {
       console.log('Fetching Pushkin Card events...');
+      
+      // Сбрасываем контекст каскадной системы
+      let userContext = this.userContexts.get(chatId);
+      if (userContext && userContext.awaitingRefinement) {
+        userContext.awaitingRefinement = undefined;
+      }
+      
       const events = await googleSheetsService.fetchPushkinCardEvents();
       
       // Сохраняем контекст пользователя
@@ -1384,6 +1397,13 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
   private async handleChildrenEvents(chatId: number) {
     try {
       console.log('Fetching children events...');
+      
+      // Сбрасываем контекст каскадной системы
+      let userContext = this.userContexts.get(chatId);
+      if (userContext && userContext.awaitingRefinement) {
+        userContext.awaitingRefinement = undefined;
+      }
+      
       const events = await googleSheetsService.fetchChildrenEvents();
       
       // Сохраняем контекст пользователя
@@ -1618,6 +1638,17 @@ ${event.ticketUrl ? `🎫 [Купить билеты](${event.ticketUrl})` : '�
         });
         
         message += '\n💡 Напишите или скажите жанр, например: "Классическая музыка", "Джаз", "Рок"';
+        
+        // Сохраняем контекст ожидания выбора жанра
+        if (!this.userContexts.has(chatId)) {
+          this.userContexts.set(chatId, {});
+        }
+        const userContext = this.userContexts.get(chatId)!;
+        userContext.awaitingRefinement = {
+          stage: 'genre',
+          originalQuery: originalQuery,
+          events: filteredEvents
+        };
         
         await this.bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
         return;
