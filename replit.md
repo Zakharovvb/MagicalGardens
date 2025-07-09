@@ -391,6 +391,12 @@ Changelog:
   - Rock search refined from 16 to 8 events, showing only authentic rock concerts
   - Cascading refinement works properly with filtered results (October shows 1 rock event)
   - Genre search accuracy significantly improved with dual-layer filtering system
+- July 09, 2025. Implemented cascading clarification for month-first queries (месяц → жанр/исполнитель)
+  - Added special handling for month-only queries (e.g., "Октябрь")
+  - System now shows genres and artists with event counts for better user guidance
+  - Enhanced refinement logic to search by genre, artist, or event title
+  - Improved user experience with natural progression: month → genre/artist → specific events
+  - Added "Глория" exclusions for chamber music searches to prevent incorrect genre classification
 ```
 
 ## User Preferences

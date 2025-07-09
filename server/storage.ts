@@ -225,7 +225,8 @@ export class MemStorage implements IStorage {
                 'хоровая', 'вокальная', 'инструментальная', 'симфоническая',
                 'маугли', 'детская', 'сказочн', 'малыш', 'ребенок', 'неоклассика',
                 'барокко', 'романс', 'вальс', 'полька', 'марш', 'серенада',
-                'квартет', 'трио', 'соната', 'концерт для', 'симфония'
+                'квартет', 'трио', 'соната', 'концерт для', 'симфония',
+                'глория'
               ];
               
               const hasExcludedContent = excludePatterns.some(pattern => 
@@ -236,6 +237,22 @@ export class MemStorage implements IStorage {
               
               if (hasExcludedContent) {
                 console.log(`Excluded genre match "${event.title}" - contains excluded pattern`);
+                return false;
+              }
+            }
+            
+            // Для "камерная" исключаем "Глория"
+            if (queryLower === 'камерная') {
+              const excludePatterns = ['глория'];
+              
+              const hasExcludedContent = excludePatterns.some(pattern => 
+                event.title.toLowerCase().includes(pattern) ||
+                event.description.toLowerCase().includes(pattern) ||
+                event.artist.toLowerCase().includes(pattern)
+              );
+              
+              if (hasExcludedContent) {
+                console.log(`Excluded chamber music event "${event.title}" - contains excluded pattern`);
                 return false;
               }
             }
@@ -269,7 +286,7 @@ export class MemStorage implements IStorage {
                 'маугли', 'детская', 'сказочн', 'малыш', 'ребенок', 'неоклассика',
                 'барокко', 'романс', 'вальс', 'полька', 'марш', 'серенада',
                 'квартет', 'трио', 'соната', 'концерт для', 'симфония',
-                'опера', 'балет', 'оперетта', 'мюзикл', 'театр'
+                'опера', 'балет', 'оперетта', 'мюзикл', 'театр', 'глория'
               ];
               
               // Сначала проверяем черный список
