@@ -1509,8 +1509,14 @@ export class PhilharmonicTelegramBot {
             console.log('Complex query includes children keyword, fetching children events');
             const childrenEvents = await googleSheetsService.fetchChildrenEvents();
             
+            // Отладочный вывод всех детских событий
+            console.log('All children events:');
+            childrenEvents.forEach((event, index) => {
+              console.log(`${index + 1}. ${event.title} | Artist: ${event.artist} | Description: ${event.description}`);
+            });
+            
             // Находим пересечение: события коллектива ИЗ детских мероприятий
-            baseEvents = childrenEvents.filter(childEvent => {
+            let matchedChildrenEvents = childrenEvents.filter(childEvent => {
               const searchText = `${childEvent.title} ${childEvent.artist} ${childEvent.description}`.toLowerCase();
               
               // Для Глории ищем только прямые совпадения в тексте
@@ -1523,7 +1529,7 @@ export class PhilharmonicTelegramBot {
                 const gloriaMatch = gloriaKeywords.some(variant => 
                   searchText.includes(variant)
                 );
-                console.log(`Checking child event: ${childEvent.title} - Gloria search: ${gloriaMatch}`);
+                console.log(`Checking child event: ${childEvent.title} - Gloria search: ${gloriaMatch} | Search text: ${searchText}`);
                 return gloriaMatch;
               }
               
@@ -1539,7 +1545,56 @@ export class PhilharmonicTelegramBot {
               return directMatch || synonymMatch;
             });
             
-            console.log(`Found ${baseEvents.length} children events matching collective criteria`);
+            // Дополнительно ищем детские события в основном репертуаре
+            const mainRepoChildrenEvents = events.filter(event => {
+              const searchText = `${event.title} ${event.artist} ${event.description}`.toLowerCase();
+              
+              // Проверяем, что это детское событие
+              const isChildEvent = event.ageRestriction === '0+' || 
+                                 event.ageRestriction === '3+' || 
+                                 event.ageRestriction === '6+' || 
+                                 event.genre === 'детские' ||
+                                 searchText.includes('детск') ||
+                                 searchText.includes('семейн') ||
+                                 searchText.includes('сказк');
+              
+              if (!isChildEvent) return false;
+              
+              // Для Глории ищем только прямые совпадения в тексте
+              const gloriaKeywords = ['глория', 'глори', 'гвори', 'гвория'];
+              const hasGloriaKeyword = parsedQuery.keywords.some(keyword => 
+                gloriaKeywords.includes(keyword.toLowerCase())
+              );
+              
+              if (hasGloriaKeyword) {
+                const gloriaMatch = gloriaKeywords.some(variant => 
+                  searchText.includes(variant)
+                );
+                console.log(`Checking main repo child event: ${event.title} - Gloria search: ${gloriaMatch} | Search text: ${searchText}`);
+                return gloriaMatch;
+              }
+              
+              // Для других коллективов используем стандартную логику
+              const directMatch = parsedQuery.keywords.some(keyword => 
+                searchText.includes(keyword.toLowerCase())
+              );
+              
+              const synonymMatch = this.checkCollectiveSynonyms(searchText, parsedQuery.keywords);
+              
+              return directMatch || synonymMatch;
+            });
+            
+            // Объединяем результаты из обоих источников
+            const allMatchedEvents = [...matchedChildrenEvents, ...mainRepoChildrenEvents];
+            
+            // Убираем дубликаты по названию
+            const uniqueEvents = allMatchedEvents.filter((event, index, self) => 
+              index === self.findIndex(e => e.title === event.title)
+            );
+            
+            baseEvents = uniqueEvents;
+            
+            console.log(`Found ${matchedChildrenEvents.length} from children sheet + ${mainRepoChildrenEvents.length} from main repo = ${baseEvents.length} total children events matching collective criteria`);
           }
           
           // Если в запросе есть "пушкинская карта" - пересекаем с событиями Пушкинской карты
