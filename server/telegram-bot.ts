@@ -851,7 +851,28 @@ export class PhilharmonicTelegramBot {
     this.bot.on('message', async (msg) => {
       console.log('Received message:', msg.text, 'from user:', msg.from?.username || msg.from?.id);
       
-      // Обрабатываем все текстовые сообщения включая команды
+      // Специальная обработка админских команд
+      if (msg.text === '/admin_stats') {
+        console.log(`[ADMIN_STATS] Direct command received from user: ${msg.from?.username || 'unknown'}, ID: ${msg.chat.id}`);
+        const chatId = msg.chat.id;
+        
+        if (ADMIN_IDS.includes(chatId)) {
+          console.log(`[ADMIN_STATS] Admin access granted for user: ${chatId}`);
+          try {
+            await this.handleAdminStats(chatId);
+            console.log(`[ADMIN_STATS] Stats sent successfully to user: ${chatId}`);
+          } catch (error) {
+            console.error(`[ADMIN_STATS] Error sending stats to user ${chatId}:`, error);
+            await this.bot.sendMessage(chatId, '❌ Ошибка при получении статистики.');
+          }
+        } else {
+          console.log(`[ADMIN_STATS] Access denied for user ID: ${chatId}`);
+          await this.bot.sendMessage(chatId, '❌ Доступ запрещен. Команда доступна только администраторам.');
+        }
+        return;
+      }
+      
+      // Обрабатываем все остальные текстовые сообщения
       if (msg.text) {
         await this.handleTextMessage(msg);
       }
