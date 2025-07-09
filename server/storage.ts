@@ -188,6 +188,13 @@ export class MemStorage implements IStorage {
     const queryLower = query.toLowerCase();
     
     return allEvents.filter(event => {
+      // Отладка для поиска "рок"
+      if (queryLower === 'рок') {
+        console.log(`\nProcessing event: "${event.title}"`);
+        console.log(`  Genre: "${event.genre}"`);
+        console.log(`  Description: "${event.description}"`);
+      }
+      
       // Smart genre-based search
       const matchesQuery = !query || (() => {
         // Список музыкальных жанров для точного поиска
@@ -207,6 +214,7 @@ export class MemStorage implements IStorage {
           // Для жанровых запросов приоритет - точное совпадение в поле genre
           const genreExactMatch = event.genre.toLowerCase().includes(queryLower);
           if (genreExactMatch) {
+            console.log(`Genre match for "${event.title}" - genre: "${event.genre}"`);
             return true;
           }
           
