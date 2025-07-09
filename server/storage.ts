@@ -221,12 +221,21 @@ export class MemStorage implements IStorage {
             
             // Для "рок" также проверяем словосочетания с дефисом, но исключаем нерелевантные события
             if (queryLower === 'рок') {
+              // Отладочный вывод для всех событий с "рок"
+              if (titleWordMatch || descriptionWordMatch) {
+                console.log(`Event "${event.title}" matches "рок" search:`);
+                console.log(`  Title: ${event.title}`);
+                console.log(`  Description: ${event.description}`);
+                console.log(`  Genre: ${event.genre}`);
+                console.log(`  Artist: ${event.artist}`);
+              }
+              
               // Исключаем явно нерелевантные жанры и типы событий
               const excludePatterns = [
                 'спектакль', 'сказка', 'детские', 'детский', 'рассказы', 'литературн',
                 'камерная', 'классическая', 'академическая', 'фольклор', 'народная',
                 'хоровая', 'вокальная', 'инструментальная', 'симфоническая',
-                'маугли', 'детская', 'сказочн', 'малыш', 'ребенок'
+                'маугли', 'детская', 'сказочн', 'малыш', 'ребенок', 'неоклассика'
               ];
               
               const hasExcludedContent = excludePatterns.some(pattern => 
@@ -236,12 +245,12 @@ export class MemStorage implements IStorage {
               );
               
               if (hasExcludedContent) {
-                // Отладочный вывод для понимания почему событие исключено
-                console.log(`Excluded event "${event.title}" from rock search - contains: ${excludePatterns.find(p => 
+                const excludedPattern = excludePatterns.find(p => 
                   event.title.toLowerCase().includes(p) || 
                   event.description.toLowerCase().includes(p) || 
                   event.genre.toLowerCase().includes(p)
-                )}`);
+                );
+                console.log(`Excluded event "${event.title}" from rock search - contains: ${excludedPattern}`);
                 return false;
               }
               
