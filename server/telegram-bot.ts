@@ -984,11 +984,20 @@ export class PhilharmonicTelegramBot {
             const originalQuery = refinement.originalQuery;
             console.log(`Re-executing original query: "${originalQuery}" with month filter`);
             
-            // Выполняем поиск заново с оригинальным запросом
-            const { keywords, filters } = parseSmartQuery(originalQuery);
-            console.log(`Original query parsed - keywords: ${keywords.join(', ')}, filters:`, filters);
-            
-            const allEvents = await storage.searchEvents(originalQuery, filters);
+            // Определяем тип запроса и получаем правильные события
+            let allEvents = [];
+            if (originalQuery === 'Детские мероприятия') {
+              console.log('Fetching children events for month filtering');
+              allEvents = await googleSheetsService.fetchChildrenEvents();
+            } else if (originalQuery === 'Пушкинская карта') {
+              console.log('Fetching Pushkin Card events for month filtering');
+              allEvents = await googleSheetsService.fetchPushkinCardEvents();
+            } else {
+              // Выполняем поиск заново с оригинальным запросом
+              const { keywords, filters } = parseSmartQuery(originalQuery);
+              console.log(`Original query parsed - keywords: ${keywords.join(', ')}, filters:`, filters);
+              allEvents = await storage.searchEvents(originalQuery, filters);
+            }
             console.log(`Found ${allEvents.length} events from original query`);
             
             // Теперь фильтруем по выбранным месяцам

@@ -490,6 +490,8 @@ Changelog:
   - System now correctly processes: "Глория" → "Август" → shows only Gloria events in August
   - Added comprehensive logging for debugging cascading refinement stages
   - Fixed logical flow to ensure original query parameters are preserved through all refinement stages
+  - Fixed special category handling: "Детские мероприятия" → "Август" now correctly fetches from children events sheet
+  - Resolved issue where cascading refinement for special categories accessed wrong data sources
 ```
 
 ## User Preferences
