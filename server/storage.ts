@@ -225,7 +225,8 @@ export class MemStorage implements IStorage {
               const excludePatterns = [
                 'спектакль', 'сказка', 'детские', 'детский', 'рассказы', 'литературн',
                 'камерная', 'классическая', 'академическая', 'фольклор', 'народная',
-                'хоровая', 'вокальная', 'инструментальная', 'симфоническая'
+                'хоровая', 'вокальная', 'инструментальная', 'симфоническая',
+                'маугли', 'детская', 'сказочн', 'малыш', 'ребенок'
               ];
               
               const hasExcludedContent = excludePatterns.some(pattern => 
@@ -235,6 +236,12 @@ export class MemStorage implements IStorage {
               );
               
               if (hasExcludedContent) {
+                // Отладочный вывод для понимания почему событие исключено
+                console.log(`Excluded event "${event.title}" from rock search - contains: ${excludePatterns.find(p => 
+                  event.title.toLowerCase().includes(p) || 
+                  event.description.toLowerCase().includes(p) || 
+                  event.genre.toLowerCase().includes(p)
+                )}`);
                 return false;
               }
               

@@ -377,6 +377,13 @@ Changelog:
   - Context management integrated into special buttons (Пушкинская карта, Для детей) for consistent behavior
   - Fixed month parsing to work with Russian date format "27 августа 2025" from Google Sheets
   - System successfully processes cascading refinement from 65 total events to targeted results
+- July 09, 2025. Implemented precise genre filtering with exclusion rules for accurate search results
+  - Fixed "рок" genre search to exclude literary performances, children's programs, and classical music
+  - Added word boundary detection to prevent false matches on "БАРОККО", "ПРОРОК"
+  - Implemented exclusion filters for: спектакли, сказки, детские программы, классическая музыка
+  - Enhanced search algorithm with exact word matching using comprehensive delimiters
+  - Genre search now filters from 16 initial "рок" results to 2 relevant rock concerts
+  - System successfully distinguishes between genuine rock events and incidental word occurrences
 ```
 
 ## User Preferences
