@@ -8,7 +8,10 @@ export class StatsService {
     try {
       await db.insert(botStats).values(data);
     } catch (error) {
-      console.error('Error recording bot usage:', error);
+      // Логируем ошибку но не блокируем работу бота
+      console.warn('Stats recording failed, bot continues normally:', (error as Error).message);
+      // В production режиме могли бы попробовать переподключиться к БД
+      // или записать в локальный файл для последующей синхронизации
     }
   }
 
@@ -34,7 +37,7 @@ export class StatsService {
         todayMessages: todayMessages?.count || 0,
       };
     } catch (error) {
-      console.error('Error getting general stats:', error);
+      console.warn('Database stats unavailable:', (error as Error).message);
       return { totalMessages: 0, uniqueUsers: 0, todayMessages: 0 };
     }
   }
@@ -53,7 +56,7 @@ export class StatsService {
 
       return stats;
     } catch (error) {
-      console.error('Error getting message type stats:', error);
+      console.warn('Message type stats unavailable:', (error as Error).message);
       return [];
     }
   }
@@ -152,16 +155,36 @@ export class StatsService {
       ]);
 
       return {
+        totalInteractions: general.totalMessages,
+        uniqueUsers: general.uniqueUsers,
+        searchQueries: queryTypes.find(q => q.queryType === 'search')?.count || 0,
+        musicConsultations: actionTypes.find(a => a.actionType === 'music_consultation')?.count || 0,
+        activeUsersToday: general.todayMessages,
+        messageTypes: messageTypes.reduce((acc, curr) => {
+          acc[curr.messageType] = curr.count;
+          return acc;
+        }, {} as Record<string, number>),
         general,
-        messageTypes,
         queryTypes,
         actionTypes,
         dailyUsers,
         topQueries,
       };
     } catch (error) {
-      console.error('Error getting admin stats:', error);
-      return null;
+      console.warn('Admin stats unavailable, using fallback data:', (error as Error).message);
+      return {
+        totalInteractions: 0,
+        uniqueUsers: 0,
+        searchQueries: 0,
+        musicConsultations: 0,
+        activeUsersToday: 0,
+        messageTypes: { text: 0, voice: 0, video_note: 0, button: 0 },
+        general: { totalMessages: 0, uniqueUsers: 0, todayMessages: 0 },
+        queryTypes: [],
+        actionTypes: [],
+        dailyUsers: [],
+        topQueries: []
+      };
     }
   }
 }

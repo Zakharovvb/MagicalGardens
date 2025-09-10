@@ -626,6 +626,7 @@ export class PhilharmonicTelegramBot {
   private isPolling = false;
   private userContexts: Map<number, UserContext> = new Map();
   private userIds: Set<number> = new Set(); // Хранение ID всех пользователей
+  private retryAttempts = 0; // Счетчик попыток переподключения
 
   constructor() {
     console.log('Initializing Telegram bot...');
@@ -654,21 +655,49 @@ export class PhilharmonicTelegramBot {
       console.error('Telegram polling error:', error);
       this.isPolling = false;
       
-      // При конфликте ждем и пытаемся заново
+      // Проверяем тип ошибки и используем экспоненциальные задержки
+      const getRetryDelay = (attempt: number) => Math.min(1000 * Math.pow(2, attempt), 300000); // Макс 5 мин
+      
+      if (!this.retryAttempts) this.retryAttempts = 0;
+      this.retryAttempts++;
+      
       if (error.message.includes('409') || error.message.includes('Conflict')) {
-        console.log('Polling conflict detected, waiting before retry...');
+        console.log('Conflict detected, stopping current polling and restarting in 10 seconds...');
         setTimeout(() => {
+          this.retryAttempts = 0; // Сбрасываем счетчик после успешного восстановления
           if (!this.isPolling) {
             this.startBot();
           }
-        }, 30000); // Увеличена задержка для стабильности
+        }, 10000);
       } else if (error.code === 'ECONNRESET' || error.code === 'ECONNREFUSED' || error.code === 'EFATAL') {
-        console.log('Connection error, retrying in 45 seconds...');
+        const delay = getRetryDelay(this.retryAttempts);
+        console.log(`Connection error (attempt ${this.retryAttempts}), retrying in ${delay/1000} seconds...`);
+        
+        // Если слишком много попыток, останавливаем бот на большее время
+        if (this.retryAttempts > 10) {
+          console.error('Too many retry attempts, stopping bot for 10 minutes');
+          setTimeout(() => {
+            this.retryAttempts = 0;
+            if (!this.isPolling) {
+              this.startBot();
+            }
+          }, 600000); // 10 минут
+          return;
+        }
+        
         setTimeout(() => {
           if (!this.isPolling) {
             this.startBot();
           }
-        }, 45000);
+        }, delay);
+      } else {
+        const delay = getRetryDelay(this.retryAttempts);
+        console.log(`Unknown polling error (attempt ${this.retryAttempts}), retrying in ${delay/1000} seconds...`);
+        setTimeout(() => {
+          if (!this.isPolling) {
+            this.startBot();
+          }
+        }, delay);
       }
     });
 
@@ -752,6 +781,20 @@ export class PhilharmonicTelegramBot {
     // Добавляем обработчики событий для диагностики
     this.bot.on('error', (error) => {
       console.error('Telegram bot error:', error);
+      // При ошибках бота пробуем перезапустить поллинг
+      if (!this.retryAttempts) this.retryAttempts = 0;
+      this.retryAttempts++;
+      
+      if (this.retryAttempts < 5 && !this.isPolling) {
+        console.log(`Attempting to restart polling after bot error (attempt ${this.retryAttempts})`);
+        setTimeout(() => {
+          if (!this.isPolling) {
+            this.startBot();
+          }
+        }, 5000 * this.retryAttempts);
+      } else if (this.retryAttempts >= 5) {
+        console.error('Too many bot errors, manual intervention may be required');
+      }
     });
 
     // Обработка команды /start
