@@ -23,9 +23,15 @@ const unlink = promisify(fs.unlink);
 
 export class VoiceHandler {
   private whisperPipeline: any = null;
-  private isInitializing = false;
+  private initPromise: Promise<void> | null = null; // Для безопасной конкурентной инициализации
   private openai?: OpenAI;
   private googleTTS?: TextToSpeechClient;
+  
+  // Константы для таймаутов и ограничений
+  private readonly AUDIO_TIMEOUT = 30000; // 30 секунд для аудио операций
+  private readonly TRANSCRIPTION_TIMEOUT = 60000; // 60 секунд для распознавания
+  private readonly MAX_AUDIO_SIZE = 50 * 1024 * 1024; // 50MB максимальный размер аудио
+  private readonly MAX_AUDIO_DURATION = 600; // 10 минут максимальная длительность
 
   constructor() {
     // Создаем OpenAI клиент только если ключ доступен
@@ -45,11 +51,28 @@ export class VoiceHandler {
   }
 
   async initializeWhisper() {
-    if (this.whisperPipeline || this.isInitializing) {
+    // Если уже инициализировано, возвращаем
+    if (this.whisperPipeline) {
       return;
     }
 
-    this.isInitializing = true;
+    // Если уже идет инициализация, ждем ее завершения
+    if (this.initPromise) {
+      await this.initPromise;
+      return;
+    }
+
+    // Создаем промис инициализации
+    this.initPromise = this.performWhisperInitialization();
+    
+    try {
+      await this.initPromise;
+    } finally {
+      this.initPromise = null; // Очищаем промис после завершения
+    }
+  }
+
+  private async performWhisperInitialization(): Promise<void> {
     try {
       console.log('Initializing Whisper model...');
       // Используем модель small для лучшего распознавания русского языка
@@ -60,55 +83,107 @@ export class VoiceHandler {
       console.log('Whisper model initialized successfully');
     } catch (error) {
       console.error('Failed to initialize Whisper:', error);
+      this.whisperPipeline = null; // Обнуляем при ошибке
       throw error;
-    } finally {
-      this.isInitializing = false;
     }
   }
 
   async transcribeAudio(audioBuffer: Buffer): Promise<string> {
+    // Валидация входных данных
+    this.validateAudioBuffer(audioBuffer);
+    
     if (!this.whisperPipeline) {
       await this.initializeWhisper();
     }
 
-    // Создаем временные файлы
-    const tempOgaFile = path.join('/tmp', `temp_audio_${Date.now()}.oga`);
-    const tempWavFile = path.join('/tmp', `temp_audio_${Date.now()}.wav`);
+    // Создаем временные файлы с уникальными именами
+    const timestamp = Date.now();
+    const randomId = Math.random().toString(36).substring(7);
+    const tempOgaFile = path.join('/tmp', `audio_${timestamp}_${randomId}.oga`);
+    const tempWavFile = path.join('/tmp', `audio_${timestamp}_${randomId}.wav`);
+    
+    // Список всех временных файлов для гарантированной очистки
+    const tempFiles = [tempOgaFile, tempWavFile];
 
     try {
-      // Сохраняем исходный файл
-      await writeFile(tempOgaFile, audioBuffer);
-      console.log('Converting OGA to WAV...');
-
-      // Конвертируем OGA в WAV для Whisper
-      await this.convertAudioToWav(tempOgaFile, tempWavFile);
+      // Сохраняем исходный файл с таймаутом
+      await this.withTimeout(
+        writeFile(tempOgaFile, audioBuffer),
+        this.AUDIO_TIMEOUT,
+        'Таймаут при сохранении аудио файла'
+      );
       
-      // Читаем WAV файл и декодируем
-      const wavBuffer = await fs.promises.readFile(tempWavFile);
+      console.log(`Converting OGA to WAV... (size: ${audioBuffer.length} bytes)`);
+
+      // Конвертируем OGA в WAV для Whisper с таймаутом
+      await this.withTimeout(
+        this.convertAudioToWav(tempOgaFile, tempWavFile),
+        this.AUDIO_TIMEOUT,
+        'Таймаут при конвертации аудио'
+      );
+      
+      // Проверяем, что WAV файл создан
+      if (!fs.existsSync(tempWavFile)) {
+        throw new Error('WAV файл не был создан при конвертации');
+      }
+      
+      // Читаем WAV файл и декодируем с таймаутом
+      const wavBuffer = await this.withTimeout(
+        fs.promises.readFile(tempWavFile),
+        this.AUDIO_TIMEOUT,
+        'Таймаут при чтении WAV файла'
+      );
+      
       console.log('Decoding WAV file...');
       
-      const audioData = await decode(wavBuffer);
+      const audioData = await this.withTimeout(
+        decode(wavBuffer),
+        this.AUDIO_TIMEOUT,
+        'Таймаут при декодировании аудио'
+      );
+      
       console.log('Audio decoded:', { 
         sampleRate: audioData.sampleRate, 
         channels: audioData.numberOfChannels,
-        length: audioData.length 
+        length: audioData.length,
+        duration: audioData.length / audioData.sampleRate
       });
+      
+      // Проверяем длительность аудио
+      const duration = audioData.length / audioData.sampleRate;
+      if (duration > this.MAX_AUDIO_DURATION) {
+        throw new Error(`Аудио слишком длинное: ${duration.toFixed(1)}с (максимум ${this.MAX_AUDIO_DURATION}с)`);
+      }
       
       // Преобразуем в Float32Array для Whisper
       const audioArray = new Float32Array(audioData.channelData[0]);
       console.log('Transcribing audio...');
       
-      // Передаем Float32Array с принудительным указанием русского языка
-      const result = await this.whisperPipeline(audioArray, {
-        language: 'ru', // Короткий код языка
-        task: 'transcribe',
-        return_timestamps: false
-      });
+      // Передаем Float32Array с принудительным указанием русского языка и таймаутом
+      const result = await this.withTimeout(
+        this.whisperPipeline(audioArray, {
+          language: 'ru', // Короткий код языка
+          task: 'transcribe',
+          return_timestamps: false
+        }),
+        this.TRANSCRIPTION_TIMEOUT,
+        'Таймаут при распознавании речи'
+      );
 
       console.log('Transcription result:', result);
       
+      // Валидация результата
+      if (!result || typeof result.text !== 'string') {
+        throw new Error('Некорректный результат распознавания речи');
+      }
+      
       // Очищаем текст от знаков препинания и лишних пробелов
-      let cleanText = result.text || '';
+      let cleanText = result.text.trim();
+      
+      if (!cleanText) {
+        throw new Error('Не удалось распознать речь в аудио сообщении');
+      }
+      
       cleanText = cleanText
         .replace(/[.,!?;:()«»""''`~]/g, '') // Убираем знаки препинания
         .replace(/\s+/g, ' ') // Заменяем множественные пробелы на одинарные
@@ -119,31 +194,70 @@ export class VoiceHandler {
 
     } catch (error) {
       console.error('Error transcribing audio:', error);
-      throw new Error('Не удалось распознать голосовое сообщение');
-    } finally {
-      // Удаляем временные файлы
-      try {
-        await unlink(tempOgaFile);
-        await unlink(tempWavFile);
-      } catch (unlinkError) {
-        console.warn('Failed to delete temp files:', unlinkError);
+      
+      // Определяем тип ошибки для более точного сообщения
+      if ((error as Error).message.includes('Таймаут')) {
+        throw new Error('Превышено время ожидания при обработке голосового сообщения. Попробуйте записать более короткое сообщение.');
+      } else if ((error as Error).message.includes('слишком длинное')) {
+        throw error;
+      } else if ((error as Error).message.includes('Не удалось распознать речь')) {
+        throw error;
+      } else {
+        throw new Error('Произошла ошибка при распознавании голосового сообщения. Попробуйте записать сообщение заново.');
       }
+    } finally {
+      // Гарантированная очистка всех временных файлов
+      await this.cleanupTempFiles(tempFiles);
     }
   }
 
   private convertAudioToWav(inputFile: string, outputFile: string): Promise<void> {
     return new Promise((resolve, reject) => {
-      ffmpeg(inputFile)
+      let isCompleted = false;
+      let ffmpegCommand: any = null;
+      
+      // Добавляем таймаут с убийством ffmpeg процесса
+      const timeoutId = setTimeout(() => {
+        if (!isCompleted) {
+          isCompleted = true;
+          console.log('Killing ffmpeg process due to timeout');
+          if (ffmpegCommand) {
+            try {
+              ffmpegCommand.kill('SIGKILL');
+            } catch (killError) {
+              console.warn('Failed to kill ffmpeg process:', killError);
+            }
+          }
+          reject(new Error('Таймаут при конвертации аудио'));
+        }
+      }, this.AUDIO_TIMEOUT);
+      
+      ffmpegCommand = ffmpeg(inputFile)
         .toFormat('wav')
         .audioFrequency(16000) // Whisper работает лучше с 16kHz
         .audioChannels(1) // Моно
+        .audioCodec('pcm_s16le') // Явно указываем кодек
         .on('end', () => {
-          console.log('Audio conversion completed');
-          resolve();
+          if (!isCompleted) {
+            isCompleted = true;
+            clearTimeout(timeoutId);
+            console.log('Audio conversion completed');
+            resolve();
+          }
         })
         .on('error', (error) => {
-          console.error('Audio conversion error:', error);
-          reject(error);
+          if (!isCompleted) {
+            isCompleted = true;
+            clearTimeout(timeoutId);
+            console.error('Audio conversion error:', error);
+            reject(new Error(`Ошибка конвертации аудио: ${error.message}`));
+          }
+        })
+        .on('progress', (progress) => {
+          // Логируем прогресс для диагностики
+          if (progress.percent && !isCompleted) {
+            console.log(`Audio conversion progress: ${progress.percent.toFixed(1)}%`);
+          }
         })
         .save(outputFile);
     });
@@ -271,6 +385,64 @@ export class VoiceHandler {
       console.error('OpenAI speech generation failed:', error);
       throw error;
     }
+  }
+
+  // Вспомогательные методы для улучшенной обработки ошибок
+
+  private validateAudioBuffer(audioBuffer: Buffer): void {
+    if (!audioBuffer || audioBuffer.length === 0) {
+      throw new Error('Пустой аудио файл');
+    }
+    
+    if (audioBuffer.length > this.MAX_AUDIO_SIZE) {
+      throw new Error(`Аудио файл слишком большой: ${(audioBuffer.length / (1024 * 1024)).toFixed(1)}MB (максимум ${this.MAX_AUDIO_SIZE / (1024 * 1024)}MB)`);
+    }
+    
+    // Проверяем минимальный размер файла (должен быть больше заголовка)
+    if (audioBuffer.length < 100) {
+      throw new Error('Аудио файл слишком маленький или поврежден');
+    }
+    
+    // Проверка магических байтов Ogg
+    if (audioBuffer.length >= 4) {
+      const header = audioBuffer.subarray(0, 4).toString('ascii');
+      if (header !== 'OggS') {
+        console.warn('Предупреждение: файл не содержит заголовка Ogg, но продолжаем обработку');
+      }
+    }
+  }
+
+  private async withTimeout<T>(promise: Promise<T>, timeoutMs: number, errorMessage: string): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const timeoutId = setTimeout(() => {
+        reject(new Error(errorMessage));
+      }, timeoutMs);
+
+      promise
+        .then((result) => {
+          clearTimeout(timeoutId);
+          resolve(result);
+        })
+        .catch((error) => {
+          clearTimeout(timeoutId);
+          reject(error);
+        });
+    });
+  }
+
+  private async cleanupTempFiles(files: string[]): Promise<void> {
+    const cleanupPromises = files.map(async (file) => {
+      try {
+        if (fs.existsSync(file)) {
+          await unlink(file);
+          console.log(`Cleaned up temp file: ${path.basename(file)}`);
+        }
+      } catch (error) {
+        console.warn(`Failed to cleanup temp file ${file}:`, (error as Error).message);
+      }
+    });
+
+    await Promise.allSettled(cleanupPromises);
   }
 }
 
