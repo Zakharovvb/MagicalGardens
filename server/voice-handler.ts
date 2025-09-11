@@ -8,6 +8,50 @@ import OpenAI from 'openai';
 import { TextToSpeechClient } from '@google-cloud/text-to-speech';
 import fetch from 'node-fetch';
 
+// Простой лимитер параллелизма для Whisper операций
+class SimpleLimit {
+  private running = 0;
+  private queue: Array<() => void> = [];
+  
+  constructor(private limit: number) {}
+  
+  async run<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.running < this.limit) {
+      this.running++;
+      try {
+        return await fn();
+      } finally {
+        this.running--;
+        this.processQueue();
+      }
+    }
+    
+    return new Promise<T>((resolve, reject) => {
+      this.queue.push(async () => {
+        this.running++;
+        try {
+          resolve(await fn());
+        } catch (error) {
+          reject(error);
+        } finally {
+          this.running--;
+          this.processQueue();
+        }
+      });
+    });
+  }
+  
+  private processQueue() {
+    if (this.queue.length > 0 && this.running < this.limit) {
+      const next = this.queue.shift()!;
+      next();
+    }
+  }
+}
+
+// Глобальный лимитер для Whisper (максимум 1 одновременная операция)
+const whisperLimit = new SimpleLimit(1);
+
 // Простое объявление типов для wav-decoder
 declare module 'wav-decoder' {
   export function decode(buffer: Buffer): Promise<{
@@ -27,11 +71,20 @@ export class VoiceHandler {
   private openai?: OpenAI;
   private googleTTS?: TextToSpeechClient;
   
-  // Константы для таймаутов и ограничений
-  private readonly AUDIO_TIMEOUT = 30000; // 30 секунд для аудио операций
-  private readonly TRANSCRIPTION_TIMEOUT = 60000; // 60 секунд для распознавания
-  private readonly MAX_AUDIO_SIZE = 50 * 1024 * 1024; // 50MB максимальный размер аудио
-  private readonly MAX_AUDIO_DURATION = 600; // 10 минут максимальная длительность
+  // Статистика производительности для мониторинга
+  private stats = {
+    transcriptions: 0,
+    timeouts: 0,
+    errors: 0,
+    totalProcessingTime: 0,
+    averageProcessingTime: 0
+  };
+  
+  // Константы для таймаутов и ограничений (оптимизированные для стабильности)
+  private readonly AUDIO_TIMEOUT = 20000; // 20 секунд для аудио операций
+  private readonly TRANSCRIPTION_TIMEOUT = 45000; // 45 секунд для распознавания
+  private readonly MAX_AUDIO_SIZE = 20 * 1024 * 1024; // 20MB максимальный размер аудио
+  private readonly MAX_AUDIO_DURATION = 300; // 5 минут максимальная длительность
 
   constructor() {
     // Создаем OpenAI клиент только если ключ доступен
@@ -89,12 +142,36 @@ export class VoiceHandler {
   }
 
   async transcribeAudio(audioBuffer: Buffer): Promise<string> {
-    // Валидация входных данных
-    this.validateAudioBuffer(audioBuffer);
-    
-    if (!this.whisperPipeline) {
-      await this.initializeWhisper();
-    }
+    // Применяем лимитер параллелизма для предотвращения перегрузки
+    return whisperLimit.run(async () => {
+      const startTime = Date.now();
+      
+      try {
+        // Валидация входных данных
+        this.validateAudioBuffer(audioBuffer);
+        
+        if (!this.whisperPipeline) {
+          await this.initializeWhisper();
+        }
+        
+        const result = await this.processAudioInternal(audioBuffer);
+        
+        // Обновляем статистику успешной операции
+        const processingTime = Date.now() - startTime;
+        this.updatePerformanceStats(processingTime, 'success');
+        
+        return result;
+      } catch (error) {
+        // Обновляем статистику ошибки
+        const processingTime = Date.now() - startTime;
+        const errorType = (error as Error).message.includes('Таймаут') ? 'timeout' : 'error';
+        this.updatePerformanceStats(processingTime, errorType);
+        throw error;
+      }
+    });
+  }
+  
+  private async processAudioInternal(audioBuffer: Buffer): Promise<string> {
 
     // Создаем временные файлы с уникальными именами
     const timestamp = Date.now();
@@ -410,6 +487,37 @@ export class VoiceHandler {
         console.warn('Предупреждение: файл не содержит заголовка Ogg, но продолжаем обработку');
       }
     }
+  }
+  
+  // Методы мониторинга производительности
+  private updatePerformanceStats(processingTime: number, result: 'success' | 'error' | 'timeout') {
+    this.stats.transcriptions++;
+    this.stats.totalProcessingTime += processingTime;
+    this.stats.averageProcessingTime = this.stats.totalProcessingTime / this.stats.transcriptions;
+    
+    if (result === 'error') this.stats.errors++;
+    if (result === 'timeout') this.stats.timeouts++;
+    
+    // Логируем статистику каждые 5 операций для мониторинга
+    if (this.stats.transcriptions % 5 === 0) {
+      console.log('🎤 Whisper Performance Stats:', {
+        total: this.stats.transcriptions,
+        errors: this.stats.errors,
+        timeouts: this.stats.timeouts,
+        avgTime: Math.round(this.stats.averageProcessingTime) + 'ms',
+        errorRate: ((this.stats.errors / this.stats.transcriptions) * 100).toFixed(1) + '%',
+        timeoutRate: ((this.stats.timeouts / this.stats.transcriptions) * 100).toFixed(1) + '%'
+      });
+    }
+  }
+  
+  // Публичный метод для получения статистики производительности
+  getPerformanceStats() {
+    return {
+      ...this.stats,
+      errorRate: this.stats.transcriptions > 0 ? (this.stats.errors / this.stats.transcriptions) * 100 : 0,
+      timeoutRate: this.stats.transcriptions > 0 ? (this.stats.timeouts / this.stats.transcriptions) * 100 : 0
+    };
   }
 
   private async withTimeout<T>(promise: Promise<T>, timeoutMs: number, errorMessage: string): Promise<T> {
