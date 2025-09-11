@@ -1,6 +1,6 @@
 import fetch from 'node-fetch';
 
-interface OpenRouterResponse {
+interface OpenAIResponse {
   id: string;
   object: string;
   created: number;
@@ -22,12 +22,12 @@ interface OpenRouterResponse {
 
 export class OpenRouterService {
   private apiKey: string;
-  private baseUrl = 'https://openrouter.ai/api/v1';
+  private baseUrl = 'https://api.openai.com/v1';
   
   constructor() {
-    this.apiKey = process.env.OPENROUTER_API_KEY || '';
+    this.apiKey = process.env.OPENAI_API_KEY || '';
     if (!this.apiKey) {
-      console.log('⚠️ OpenRouter API key not found. Music consultation feature will be disabled.');
+      console.log('⚠️ OpenAI API key not found. Music consultation feature will be disabled.');
     }
   }
 
@@ -61,12 +61,10 @@ export class OpenRouterService {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://philharmonic-bot.replit.app',
-          'X-Title': 'Philharmonic Bot'
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          model: 'anthropic/claude-3-haiku', // Быстрая и недорогая модель
+          model: 'gpt-3.5-turbo', // Быстрая и недорогая модель
           messages: [
             {
               role: 'system',
@@ -84,26 +82,26 @@ export class OpenRouterService {
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error('OpenRouter API error:', response.status, errorText);
+        console.error('OpenAI API error:', response.status, errorText);
         return 'Извините, произошла ошибка при обращении к музыкальному консультанту. Попробуйте позже.';
       }
 
-      const data = await response.json() as OpenRouterResponse;
+      const data = await response.json() as OpenAIResponse;
       
       if (!data.choices || data.choices.length === 0) {
-        console.error('No choices in OpenRouter response:', data);
+        console.error('No choices in OpenAI response:', data);
         return 'Извините, не удалось получить ответ от музыкального консультанта.';
       }
 
       const answer = data.choices[0].message.content.trim();
       
       // Логируем использование для мониторинга
-      console.log(`OpenRouter usage: ${data.usage?.total_tokens || 0} tokens, model: ${data.model}`);
+      console.log(`OpenAI usage: ${data.usage?.total_tokens || 0} tokens, model: ${data.model}`);
       
       return answer;
 
     } catch (error) {
-      console.error('OpenRouter service error:', error);
+      console.error('OpenAI service error:', error);
       return 'Извините, произошла ошибка при обращении к музыкальному консультанту. Попробуйте позже.';
     }
   }
